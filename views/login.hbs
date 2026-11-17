@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Sign in · Carmentis KMS</title>
+  <link rel="icon" type="image/png" href="/img/carmentis-logo.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="center-page">
+  <main class="auth-card">
+    <img class="brand-logo" src="/img/carmentis-logo.png" alt="Carmentis" width="256" height="256">
+    <h1 class="large-title">Carmentis KMS</h1>
+    <p class="secondary">Sign in with the administrator key held in Carmentis Desk.</p>
+    <div class="banner error" id="login-error" role="alert" hidden></div>
+    <button type="button" id="login-btn" class="btn primary block" data-next="{{next}}" data-relay="{{relayUrl}}">
+      <span class="label">Continue with Carmentis Desk</span><span class="spinner" aria-hidden="true"></span>
+    </button>
+    <p class="footnote">Only whitelisted administrator keys are accepted.</p>
+  </main>
+  <script src="https://unpkg.com/@cmts-dev/carmentis-desk-connect-js@1.1.0/dist/index.umd.cjs"></script>
+  <script src="/desk-auth.js"></script>
+  <script src="/admin-login.js"></script>
+</body>
+</html>

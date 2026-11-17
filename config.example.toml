@@ -1,0 +1,58 @@
+# JWK plugin server configuration.
+# Every setting is optional: the values below are the defaults, and the file itself may be omitted
+# (set CONFIG_PATH to point elsewhere; an explicit CONFIG_PATH must exist).
+# Secrets are NEVER written here: this file only references files that contain them.
+# Relative paths are resolved from the directory of this file.
+
+[server]
+host = "127.0.0.1"
+port = 3000
+trust_proxy = false          # true behind a reverse proxy (correct client IP for rate limiting)
+
+[database]
+type = "sqlite"             # "sqlite" or "postgres"
+
+[database.sqlite]
+path = "data/jwk-server.sqlite"
+
+# [database.postgres]
+# host = "localhost"
+# port = 5432
+# database = "jwk"
+# username = "jwk"
+# password_file = "secrets/db-password.txt"   # file containing the password
+# ssl = false
+
+[security]
+# 32 random bytes, hex encoded (openssl rand -hex 32). Generated on first start if missing.
+# Losing this file makes every stored signing key unrecoverable: back it up.
+encryption_key_file = "secrets/db-encryption-key.txt"
+# JWT HS256 secret; generated on first start if missing.
+jwt_secret_file = "secrets/jwt-secret.txt"
+# Set to false in production to fail at startup instead of generating missing secret files.
+generate_missing_secrets = true
+jwt_expires_in = "1h"
+# Lifetime of userspace user sessions (JWT obtained by signing a challenge). Keep it short.
+user_session_ttl = "20m"
+challenge_ttl_seconds = 120
+
+[admin]
+# Whitelist of administrator public keys (@cmts-dev/carmentis-sdk-core string encoding).
+public_keys = [
+  # "sig:secp256k1:pk:03...",
+]
+desk_relay_url = "https://relay.testnet.carmentis.io"
+
+[plugins]
+dir = "plugins"
+catalog_dir = "catalog"
+timeout_ms = 15000
+
+[userspaces]
+# Initial value of public userspace creation; administrators can toggle it in the interface.
+public_creation_enabled = false
+
+[throttle]
+ttl_ms = 60000
+limit = 300
+public_limit = 10            # per ttl, on login / public userspace creation endpoints

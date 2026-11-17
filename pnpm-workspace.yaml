@@ -1,0 +1,5 @@
+allowBuilds:
+  '@nestjs/core': true
+  better-sqlite3: true
+  cbor-extract: false
+  '@parcel/watcher': false

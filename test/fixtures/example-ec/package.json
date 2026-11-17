@@ -1,0 +1,11 @@
+{
+  "name": "jwk-plugin-example-ec",
+  "version": "2.0.0",
+  "main": "index.mjs",
+  "jwkPlugin": {
+    "id": "example-ec",
+    "name": "Example EC (sandboxed)",
+    "description": "Reference external plugin: generates an EC key inside the sandbox. Template for KMS plugins.",
+    "icon": "icon.svg"
+  }
+}

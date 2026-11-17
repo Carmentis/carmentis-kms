@@ -1,0 +1,9 @@
+module.exports = {
+  moduleFileExtensions: ['js', 'json', 'ts'],
+  rootDir: '.',
+  testRegex: 'test/.*\\.spec\\.ts$',
+  transform: { '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.json', diagnostics: false }] },
+  testEnvironment: 'node',
+  modulePathIgnorePatterns: ['<rootDir>/catalog', '<rootDir>/plugins', '<rootDir>/dist'],
+  testTimeout: 30000,
+};

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>{{title}} · Carmentis KMS</title>
+  <link rel="icon" type="image/png" href="/img/carmentis-logo.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="app">
+  <aside class="sidebar" aria-label="Main">
+    <div class="brand"><img class="brand-logo" src="/img/carmentis-logo.png" alt="Carmentis" width="256" height="256"><span>Carmentis KMS</span></div>
+    <nav id="nav" class="nav"></nav>
+    <div class="sidebar-foot">
+      <div class="admin-chip" id="admin-chip" title="Signed in as"></div>
+      <button class="btn quiet block" id="signout">Sign out</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="toolbar">
+      <h1 id="view-title" class="title">Overview</h1>
+      <div class="toolbar-actions" id="toolbar-actions"></div>
+    </header>
+    <main id="content" class="content" tabindex="-1" aria-live="polite"></main>
+  </div>
+
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+  <script src="/dashboard.js" defer></script>
+</body>
+</html>
