@@ -25,15 +25,13 @@ path = "data/jwk-server.sqlite"
 
 [security]
 # 32 random bytes, hex encoded (openssl rand -hex 32). Generated on first start if missing.
-# Losing this file makes every stored signing key unrecoverable: back it up.
+# Losing this file makes every stored wallet (private key, actor seed) unrecoverable: back it up.
 encryption_key_file = "secrets/db-encryption-key.txt"
 # JWT HS256 secret; generated on first start if missing.
 jwt_secret_file = "secrets/jwt-secret.txt"
 # Set to false in production to fail at startup instead of generating missing secret files.
 generate_missing_secrets = true
 jwt_expires_in = "1h"
-# Lifetime of userspace user sessions (JWT obtained by signing a challenge). Keep it short.
-user_session_ttl = "20m"
 challenge_ttl_seconds = 120
 
 [admin]
@@ -48,11 +46,11 @@ dir = "plugins"
 catalog_dir = "catalog"
 timeout_ms = 15000
 
-[userspaces]
-# Initial value of public userspace creation; administrators can toggle it in the interface.
+[wallets]
+# Initial value of public wallet creation (signed request by any key); administrators can toggle it in the interface.
 public_creation_enabled = false
 
 [throttle]
 ttl_ms = 60000
 limit = 300
-public_limit = 10            # per ttl, on login / public userspace creation endpoints
+public_limit = 10            # per ttl, on login / challenge / public wallet creation endpoints

@@ -1,14 +1,15 @@
-import { BadGatewayException, BadRequestException, ConflictException, Injectable, NotFoundException, NotImplementedException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, Injectable, Logger, NotFoundException, NotImplementedException, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import Ajv2020 from 'ajv/dist/2020';
 import { Repository } from 'typeorm';
-import { SigningKeyEntity } from '../database/entities';
+import { WalletEntity } from '../database/entities';
 import { LOCAL_PLUGIN_DESCRIPTOR, LOCAL_PLUGIN_ID, LocalPlugin } from './local-plugin';
 import {
   describe,
   keyCreateSchema,
   PLUGIN_METHODS,
   type Capability,
+  type LoadedPlugin,
   type CreatedKey,
   type PluginDescriptor,
   type Secret,
@@ -20,29 +21,36 @@ const PRIVATE_JWK_MEMBERS = ['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'];
 
 /** Single entry point for plugin operations: dispatches to the built-in local plugin or a sandboxed external one. */
 @Injectable()
-export class PluginsService {
+export class PluginsService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(PluginsService.name);
+  /** Static capabilities of external plugins, read once from the module (dropped on install/uninstall). */
+  private readonly capabilityCache = new Map<string, Capability[]>();
   private readonly local = new LocalPlugin();
   private readonly ajv = new Ajv2020({ allErrors: true, strict: false, useDefaults: true });
 
   constructor(
     private readonly registry: PluginRegistryService,
     private readonly runner: PluginRunnerService,
-    @InjectRepository(SigningKeyEntity) private readonly keys: Repository<SigningKeyEntity>,
+    @InjectRepository(WalletEntity) private readonly wallets: Repository<WalletEntity>,
   ) {}
 
   count(): number {
     return 1 + this.registry.listInstalled().length;
   }
 
-  /** Installed plugins, the built-in local plugin first. Capabilities are computed now (never stored). */
+  /** Reads the static capabilities of every installed plugin once, at startup. */
+  async onApplicationBootstrap(): Promise<void> {
+    await Promise.all(this.registry.listInstalled().map((p) => this.capabilitiesFor(p.manifest.id).catch((e) => this.logger.warn(`Plugin ${p.manifest.id}: ${e.message}`))));
+  }
+
+  /** Installed plugins, the built-in local plugin first, with their static capabilities. */
   async list(): Promise<PluginDescriptor[]> {
     const base = [LOCAL_PLUGIN_DESCRIPTOR, ...this.registry.listInstalled().map(describe)];
-    return Promise.all(
-      base.map(async (d) => {
-        const capabilities = await this.capabilitiesFor(d.id).catch(() => null);
-        return { ...d, capabilities };
-      }),
+    const listed = await Promise.all(
+      base.map(async (d) => ({ ...d, capabilities: await this.capabilitiesFor(d.id).catch(() => undefined) })),
     );
+    // A plugin whose capabilities cannot be read is not usable: left out rather than listed half-described.
+    return listed.filter((d): d is PluginDescriptor & { capabilities: Capability[] } => d.capabilities !== undefined);
   }
 
   /** Catalog entries are never executed: no capabilities. */
@@ -63,30 +71,42 @@ export class PluginsService {
     if (pluginId !== LOCAL_PLUGIN_ID) this.registry.get(pluginId); // 404 when absent
   }
 
-  install(id: string) {
-    return describe(this.registry.install(id));
+  async install(id: string) {
+    return this.described(this.registry.install(id));
   }
 
-  installArchive(archive: Buffer) {
-    return describe(this.registry.installArchive(archive));
+  async installArchive(archive: Buffer) {
+    return this.described(this.registry.installArchive(archive));
+  }
+
+  private async described(p: LoadedPlugin): Promise<PluginDescriptor> {
+    this.capabilityCache.delete(p.manifest.id);
+    try {
+      return { ...describe(p), capabilities: await this.capabilitiesFor(p.manifest.id) };
+    } catch (e) {
+      this.registry.uninstall(p.manifest.id); // a plugin whose capabilities cannot be read stays uninstalled
+      throw e;
+    }
   }
 
   async uninstall(id: string): Promise<void> {
     if (id === LOCAL_PLUGIN_ID) throw new ConflictException('The built-in plugin cannot be uninstalled');
     this.registry.get(id);
-    const inUse = await this.keys.count({ where: { pluginId: id } });
-    if (inUse > 0) throw new ConflictException(`Plugin ${id} is used by ${inUse} key(s)`);
+    const inUse = await this.wallets.count({ where: { pluginId: id } });
+    if (inUse > 0) throw new ConflictException(`Plugin ${id} is used by ${inUse} wallet(s)`);
     this.registry.uninstall(id);
+    this.capabilityCache.delete(id);
   }
 
-  /** What the plugin (no secret) or one of its keys (with its secret) supports right now. */
-  async capabilitiesFor(pluginId: string, secret?: Secret): Promise<Capability[]> {
+  /** Static capabilities of a plugin: read once from its module, then served from memory. */
+  async capabilitiesFor(pluginId: string): Promise<Capability[]> {
     this.assertInstalled(pluginId);
-    const out =
-      pluginId === LOCAL_PLUGIN_ID
-        ? this.local.capabilities()
-        : await this.runner.run(this.registry.get(pluginId), 'capabilities', { secret });
+    if (pluginId === LOCAL_PLUGIN_ID) return [...this.local.capabilities];
+    const cached = this.capabilityCache.get(pluginId);
+    if (cached) return cached;
+    const out = await this.runner.run(this.registry.get(pluginId), 'describe', {});
     if (!Array.isArray(out) || out.some((c) => !c || typeof c.method !== 'string')) throw new BadGatewayException('The plugin returned invalid capabilities');
+    this.capabilityCache.set(pluginId, out as Capability[]);
     return out as Capability[];
   }
 

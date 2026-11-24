@@ -8,29 +8,29 @@ import {
   Post,
   Req,
   Res,
-  UnauthorizedException,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
-import { Auth, type AuthedRequest } from '../auth/auth.decorators';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Auth } from '../auth/auth.decorators';
+import { PluginDescriptorDto } from './dto';
 import { PluginsService } from './plugins.service';
 
-/**
- * Installed plugins with their capabilities (computed on demand by running the plugin, hence not
- * public). Any authenticated caller: administrator, API key or userspace session.
- */
+/** Installed plugins with their static capabilities: public (served from memory, no plugin is run). */
+@ApiTags('4. Plugins')
 @Controller('api/plugins')
 export class PluginsController {
   constructor(private readonly plugins: PluginsService) {}
 
   @Get()
-  @Auth('optional')
-  list(@Req() req: AuthedRequest) {
-    if (!req.principal) throw new UnauthorizedException('Authentication required');
-    return this.plugins.list();
+  @Auth('public')
+  @ApiOperation({ summary: 'List installed plugins and what they support', description: 'Public. Capabilities are static (declared by each plugin module, read once when it is loaded).' })
+  @ApiOkResponse({ type: [PluginDescriptorDto] })
+  list(): Promise<PluginDescriptorDto[]> {
+    return this.plugins.list() as Promise<PluginDescriptorDto[]>;
   }
 
   /** Plugin icon: not sensitive, public so a plain <img> can load it. Served with a locked-down CSP (SVG safety). */
@@ -52,6 +52,8 @@ function sendIcon(res: Response, icon: { file: string; type: string }) {
 }
 
 /** Plugin administration (administrators only). */
+@ApiTags('Administration')
+@ApiBearerAuth()
 @Controller('api/admin/plugins')
 export class PluginsAdminController {
   constructor(private readonly plugins: PluginsService) {}

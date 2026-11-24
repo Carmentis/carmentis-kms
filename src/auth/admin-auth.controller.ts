@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post, Query, Res, UnauthorizedException } from '@nestjs/common';
+import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AppConfigService } from '../config/app-config.service';
 import { AdminWhitelistService } from './admin-whitelist.service';
@@ -9,6 +10,7 @@ import { ChallengeService } from './challenge.service';
 import { SignatureVerifierService } from './signature-verifier.service';
 import { SignedChallengeDto } from './signed-challenge.dto';
 
+@ApiTags('Administration')
 @Controller('admin')
 @Auth('public')
 export class AdminAuthController {
@@ -21,6 +23,7 @@ export class AdminAuthController {
   ) {}
 
   @Get('login')
+  @ApiExcludeEndpoint() // HTML page
   loginPage(@Res() res: Response, @Query('next') next?: string) {
     res.render('login', {
       title: 'Sign in',

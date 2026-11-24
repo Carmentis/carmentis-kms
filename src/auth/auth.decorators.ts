@@ -3,11 +3,11 @@ import { SetMetadata } from '@nestjs/common';
 /**
  * Authentication required by a route:
  * - 'admin' (default): administrator JWT only
- * - 'manage': administrator JWT or API key (userspace management)
- * - 'optional': credentials are checked if present, never required (route does its own authorization)
- * - 'public': no authentication
+ * - 'manage': administrator JWT or global API key (`jwks_…`, wallet management)
+ * - 'wallet': wallet API key (`wlt_…`) only; the route checks it belongs to the wallet in the path
+ * - 'public': no credential (signed-request routes verify the admin-key signature themselves)
  */
-export type AuthMode = 'admin' | 'manage' | 'optional' | 'public';
+export type AuthMode = 'admin' | 'manage' | 'wallet' | 'public';
 export const AUTH_MODE = 'authMode';
 export const Auth = (mode: AuthMode) => SetMetadata(AUTH_MODE, mode);
 
@@ -18,6 +18,10 @@ export const PublicRateLimit = () => SetMetadata(PUBLIC_RATE_LIMIT, true);
 export type Principal =
   | { type: 'admin'; publicKey: string }
   | { type: 'api-key'; id: string }
-  | { type: 'user'; publicKey: string; userspaceId?: string; scopes: string[] };
+  | { type: 'wallet'; walletId: string };
 
 export type AuthedRequest = import('express').Request & { principal?: Principal };
+
+/** Prefixes telling the two kinds of API keys apart. */
+export const GLOBAL_API_KEY_PREFIX = 'jwks_';
+export const WALLET_API_KEY_PREFIX = 'wlt_';

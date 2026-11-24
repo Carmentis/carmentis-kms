@@ -6,7 +6,7 @@ import type { AppConfigService } from '../config/app-config.service';
 
 /**
  * Two named throttlers: "default" applies everywhere; "public" is stricter and only applies to routes
- * flagged with @PublicRateLimit() (admin login, public userspace creation, action challenges).
+ * flagged with @PublicRateLimit() (admin login, challenges, public wallet creation, public keys).
  */
 export function throttlerOptions(cfg: AppConfigService): ThrottlerModuleOptions {
   const reflector = new Reflector();

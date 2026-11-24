@@ -98,9 +98,7 @@ const unsupported = (method: string) => new NotImplementedException(`The "local"
 
 /** Built-in plugin: creates and manages keys locally. */
 export class LocalPlugin implements SigningPlugin {
-  capabilities(): Capability[] {
-    return structuredClone(CAPABILITIES);
-  }
+  readonly capabilities: readonly Capability[] = CAPABILITIES;
 
   async handle(method: string, input: HandleInput): Promise<unknown> {
     const validate = validators.get(method);

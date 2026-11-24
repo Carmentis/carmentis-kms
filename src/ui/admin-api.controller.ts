@@ -1,10 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Req } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsBoolean, IsString, MaxLength, MinLength } from 'class-validator';
 import { IsNull, Repository } from 'typeorm';
 import { ApiKeysService } from '../auth/api-keys.service';
 import type { AuthedRequest } from '../auth/auth.decorators';
-import { ApiKeyEntity, SigningKeyEntity, UserspaceEntity } from '../database/entities';
+import { ApiKeyEntity, WalletEntity } from '../database/entities';
 import { PluginsService } from '../plugins/plugins.service';
 import { SettingsService } from '../settings/settings.service';
 
@@ -17,14 +18,15 @@ class CreateApiKeyDto {
 }
 
 /** JSON endpoints backing the admin dashboard (administrator only). */
+@ApiTags('Administration')
+@ApiBearerAuth()
 @Controller('api/admin')
 export class AdminApiController {
   constructor(
     private readonly settings: SettingsService,
     private readonly apiKeys: ApiKeysService,
     private readonly plugins: PluginsService,
-    @InjectRepository(UserspaceEntity) private readonly userspaces: Repository<UserspaceEntity>,
-    @InjectRepository(SigningKeyEntity) private readonly signingKeys: Repository<SigningKeyEntity>,
+    @InjectRepository(WalletEntity) private readonly wallets: Repository<WalletEntity>,
     @InjectRepository(ApiKeyEntity) private readonly apiKeyRepo: Repository<ApiKeyEntity>,
   ) {}
 
@@ -32,8 +34,7 @@ export class AdminApiController {
   async overview(@Req() req: AuthedRequest) {
     return {
       admin: req.principal?.type === 'admin' ? req.principal.publicKey : null,
-      userspaces: await this.userspaces.count(),
-      signingKeys: await this.signingKeys.count(),
+      wallets: await this.wallets.count(),
       plugins: this.plugins.count(),
       apiKeys: await this.apiKeyRepo.count({ where: { revokedAt: IsNull() } }),
       publicCreationEnabled: await this.settings.isPublicCreationEnabled(),

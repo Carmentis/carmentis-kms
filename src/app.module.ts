@@ -11,7 +11,7 @@ import { DatabaseModule } from './database/database.module';
 import { PluginsModule } from './plugins/plugins.module';
 import { SettingsModule } from './settings/settings.module';
 import { UiModule } from './ui/ui.module';
-import { UserspacesModule } from './userspaces/userspaces.module';
+import { WalletsModule } from './wallets/wallets.module';
 
 @Module({
   imports: [
@@ -21,7 +21,7 @@ import { UserspacesModule } from './userspaces/userspaces.module';
     SettingsModule,
     AuthModule,
     PluginsModule,
-    UserspacesModule,
+    WalletsModule,
     UiModule,
   ],
   providers: [

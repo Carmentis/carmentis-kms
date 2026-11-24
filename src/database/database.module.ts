@@ -7,11 +7,12 @@ import { EncryptionService } from './encryption.service';
 import { ENTITIES } from './entities';
 import { InitialSchema1700000000000 } from './migrations/1700000000000-initial-schema';
 import { SigningKeyCertificates1700000000001 } from './migrations/1700000000001-signing-key-certificates';
+import { Wallets1700000000002 } from './migrations/1700000000002-wallets';
 
 /** Builds the TypeORM options from config.toml: the database is chosen dynamically. */
 export function buildTypeOrmOptions(cfg: AppConfigService): TypeOrmModuleOptions {
   EncryptionService.configure(cfg.encryptionKey);
-  const common = { entities: ENTITIES, migrations: [InitialSchema1700000000000, SigningKeyCertificates1700000000001], migrationsRun: true, synchronize: false };
+  const common = { entities: ENTITIES, migrations: [InitialSchema1700000000000, SigningKeyCertificates1700000000001, Wallets1700000000002], migrationsRun: true, synchronize: false };
   const db = cfg.config.database;
   if (db.type === 'sqlite') {
     const path = db.sqlite.path === ':memory:' ? ':memory:' : cfg.path(db.sqlite.path);

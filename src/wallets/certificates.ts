@@ -6,7 +6,7 @@ const MAX_CHAIN = 10;
 
 /**
  * Parses a PEM chain (leaf first) and checks it is coherent and belongs to the key: the leaf's public
- * key must be the signing key's public key, and each certificate must be issued by the next one.
+ * key must be the wallet's public key, and each certificate must be issued by the next one.
  * Returns the normalized PEMs.
  */
 export function validateChain(chain: unknown, publicJwk: Record<string, unknown>): string[] {
@@ -27,7 +27,7 @@ export function validateChain(chain: unknown, publicJwk: Record<string, unknown>
     throw new UnprocessableEntityException('The key has no public key usable for certificate checks');
   }
   if (!expected.equals(Buffer.from(certs[0].publicKey.rawData))) {
-    throw new UnprocessableEntityException('The public key of the leaf certificate does not match this signing key');
+    throw new UnprocessableEntityException('The public key of the leaf certificate does not match this wallet key');
   }
   for (let i = 0; i + 1 < certs.length; i++) {
     if (certs[i].issuer !== certs[i + 1].subject) throw new UnprocessableEntityException(`Certificate ${i} is not issued by certificate ${i + 1}`);

@@ -1,7 +1,7 @@
 {
   "name": "jwk-plugin-server",
   "version": "0.2.0",
-  "description": "NestJS server managing JWK signing keys through sandboxed plugins, with userspaces and public-key admin login",
+  "description": "NestJS server managing signing wallets through sandboxed plugins, administered by signed requests",
   "private": true,
   "license": "UNLICENSED",
   "engines": {
@@ -12,7 +12,8 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
-    "test": "jest"
+    "test": "jest",
+    "build:plugins": "node scripts/build-plugins.mjs"
   },
   "dependencies": {
     "@cmts-dev/carmentis-sdk-core": "^1.15.2",
@@ -41,6 +42,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@aws-sdk/client-kms": "^3.1169.0",
     "@nestjs/cli": "^10.4.0",
     "@nestjs/schematics": "^10.2.0",
     "@nestjs/testing": "^10.4.22",
@@ -52,6 +54,7 @@
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "esbuild": "^0.28.2",
     "jest": "^30.5.2",
     "supertest": "^7.3.2",
     "ts-jest": "^29.4.15",

@@ -4,7 +4,7 @@ import { Repository } from 'typeorm';
 import { AppConfigService } from '../config/app-config.service';
 import { SettingEntity } from '../database/entities';
 
-const PUBLIC_CREATION = 'userspaces.public_creation_enabled';
+const PUBLIC_CREATION = 'wallets.public_creation_enabled';
 
 /** Runtime settings toggled by administrators, persisted in the database. */
 @Injectable()
@@ -16,7 +16,7 @@ export class SettingsService {
 
   async isPublicCreationEnabled(): Promise<boolean> {
     const row = await this.repo.findOne({ where: { key: PUBLIC_CREATION } });
-    return row ? row.value === 'true' : this.config.config.userspaces.public_creation_enabled;
+    return row ? row.value === 'true' : this.config.config.wallets.public_creation_enabled;
   }
 
   async setPublicCreationEnabled(enabled: boolean): Promise<void> {

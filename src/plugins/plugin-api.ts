@@ -4,7 +4,15 @@
 // the plugin code) and whose entry module default-exports a SigningPlugin. External plugins always
 // run in a sandboxed child process; only the built-in "local" plugin runs in-process.
 
-export type JsonSchema = Record<string, unknown>;
+/** A JSON Schema (draft 2020-12) object describing the parameters of a method. */
+export interface JsonSchema {
+  $schema?: string;
+  type?: string | string[];
+  properties?: Record<string, unknown>;
+  required?: string[];
+  additionalProperties?: boolean | Record<string, unknown>;
+  [keyword: string]: unknown;
+}
 export type Jwk = Record<string, unknown>;
 
 /** Methods a plugin can implement. Names are stable: they are part of the public API contract. */
@@ -19,9 +27,9 @@ export const PLUGIN_METHODS = {
 } as const;
 export type PluginMethodName = (typeof PLUGIN_METHODS)[keyof typeof PLUGIN_METHODS];
 
-/** One feature a plugin (or a key) supports. `params` is the JSON Schema of the method's parameters. */
+/** One feature a plugin supports. `params` is the JSON Schema of the method's parameters. */
 export interface Capability {
-  method: string;
+  method: PluginMethodName | (string & {});
   params?: JsonSchema;
   description?: string;
 }
@@ -56,12 +64,12 @@ export interface HandleInput {
 /** What a plugin module must export (default export). */
 export interface SigningPlugin {
   /**
-   * Features supported. Without `secret`: what the plugin offers (including `key/create`).
-   * With `secret`: what THIS key supports. Always computed on demand, never stored.
+   * Features the plugin supports (including `key/create`), declared statically: a constant, read
+   * once by the server when the plugin is loaded. It does not depend on any key.
    */
-  capabilities(secret?: Secret): Promise<Capability[]> | Capability[];
+  readonly capabilities: readonly Capability[];
   /** Executes one method. Must throw `Error` with `code = 'UNSUPPORTED'` for a method it does not implement. */
-  handle(method: string, input: HandleInput): Promise<unknown> | unknown;
+  handle(method: string, input: HandleInput): Promise<unknown>;
 }
 
 export const UNSUPPORTED = 'UNSUPPORTED';
@@ -84,8 +92,8 @@ export interface PluginDescriptor {
   builtin: boolean;
   /** URL of the plugin icon, when it has one. */
   icon?: string;
-  /** Computed on demand; null when the plugin could not be queried. Absent for catalog entries (never executed). */
-  capabilities?: Capability[] | null;
+  /** Static capabilities of the plugin. Absent for catalog entries (never executed). */
+  capabilities?: Capability[];
 }
 
 export function describe(p: LoadedPlugin): PluginDescriptor {
@@ -99,5 +107,12 @@ export function describe(p: LoadedPlugin): PluginDescriptor {
   };
 }
 
-export const keyCreateSchema = (caps: Capability[] | null | undefined): JsonSchema | undefined =>
+export const keyCreateSchema = (caps: readonly Capability[] | undefined): JsonSchema | undefined =>
   caps?.find((c) => c.method === PLUGIN_METHODS.keyCreate)?.params;
+
+/** Provided by the server itself (not by plugins): attach an X.509 chain to an existing key. */
+export const CERT_IMPORT_CAPABILITY: Capability = {
+  method: 'cert/import',
+  description: 'Attach an X.509 chain (PEM, leaf first) whose leaf certifies this key',
+  params: { type: 'object', properties: { chain: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 10 } }, required: ['chain'] },
+};

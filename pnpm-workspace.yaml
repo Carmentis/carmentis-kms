@@ -3,3 +3,4 @@ allowBuilds:
   better-sqlite3: true
   cbor-extract: false
   '@parcel/watcher': false
+  esbuild: false # prebuilt binary comes from its optional dependency; no postinstall needed

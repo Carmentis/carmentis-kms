@@ -7,9 +7,9 @@ process.once('message', async ({ entry, method, args }) => {
   try {
     const mod = await import(entry);
     const plugin = mod.default ?? mod;
-    if (method === 'capabilities') {
-      if (typeof plugin.capabilities !== 'function') throw Object.assign(new Error('The plugin does not implement capabilities()'), { code: 'UNSUPPORTED' });
-      reply = { ok: true, result: await plugin.capabilities(args.secret) };
+    if (method === 'describe') {
+      if (!Array.isArray(plugin.capabilities)) throw Object.assign(new Error('The plugin must export a static capabilities array'), { code: 'UNSUPPORTED' });
+      reply = { ok: true, result: plugin.capabilities };
     } else if (method === 'handle') {
       if (typeof plugin.handle !== 'function') throw Object.assign(new Error('The plugin does not implement handle()'), { code: 'UNSUPPORTED' });
       const data = typeof args.data === 'string' ? new Uint8Array(Buffer.from(args.data, 'base64')) : undefined;

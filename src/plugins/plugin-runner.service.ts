@@ -8,7 +8,7 @@ import type { LoadedPlugin } from './plugin-api';
 // Copied into dist/ by nest-cli (see "assets" in nest-cli.json).
 const RUNNER = join(__dirname, 'runner', 'plugin-runner.mjs');
 
-export type PluginMethod = 'capabilities' | 'handle';
+export type PluginMethod = 'describe' | 'handle';
 
 @Injectable()
 export class PluginRunnerService {

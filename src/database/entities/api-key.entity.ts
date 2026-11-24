@@ -1,6 +1,6 @@
 import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
 
-/** API key managing userspaces only. Only the SHA-256 of the key is stored. */
+/** Global API key managing wallets (never signs). Only the SHA-256 of the key is stored. */
 @Entity('api_keys')
 export class ApiKeyEntity {
   @PrimaryColumn('varchar', { length: 36 })

@@ -37,11 +37,6 @@ export const configSchema = z.object({
       /** Generate the two secret files above when they do not exist. Set to false in production to fail fast instead. */
       generate_missing_secrets: z.boolean().default(true),
       jwt_expires_in: z.string().default('1h'),
-      /** Lifetime of the JWT a userspace user obtains after signing a challenge (e.g. "20m"). Keep it short. */
-      user_session_ttl: z
-        .string()
-        .default('20m')
-        .refine((v) => /^\d+\s*[smh]?$/.test(v.trim()), 'must look like "90", "30s", "20m" or "1h"'),
       challenge_ttl_seconds: z.number().int().min(10).max(600).default(120),
     })
     .prefault({}),
@@ -60,9 +55,12 @@ export const configSchema = z.object({
       max_upload_bytes: z.number().int().min(1024).default(10 * 1024 * 1024),
     })
       .prefault({}),
-  userspaces: z
+  wallets: z
     .object({
-      /** Initial value only: administrators can toggle it at runtime (persisted in the database). */
+      /**
+       * Whether anyone may create a wallet with a signed request (POST /api/wallets). Initial value only:
+       * administrators can toggle it at runtime (persisted in the database).
+       */
       public_creation_enabled: z.boolean().default(false),
     })
     .prefault({}),
@@ -70,7 +68,7 @@ export const configSchema = z.object({
     .object({
       ttl_ms: z.number().int().min(1000).default(60_000),
       limit: z.number().int().min(1).default(300),
-      /** Stricter limit on unauthenticated endpoints (login, public userspace creation). */
+      /** Stricter limit on unauthenticated endpoints (login, challenges, wallet creation). */
       public_limit: z.number().int().min(1).default(10),
     })
     .prefault({}),

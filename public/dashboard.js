@@ -9,7 +9,7 @@
   const NS = 'http://www.w3.org/2000/svg';
   const ICONS = {
     overview: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
-    users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2',
+    wallet: 'M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3M4 7.5V18a1.5 1.5 0 0 0 1.5 1.5H20V8H6.5A2.5 2.5 0 0 1 4 7.5ZM16 13.75h.01',
     plugins: 'M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3ZM3.5 7.5 12 12l8.5-4.5M12 12v9',
     key: 'M15.5 8.5a4 4 0 1 1-3.4 6.1L9 17.7V20H6.7v-2.3H4.5v-2.2l5.9-5.9A4 4 0 0 1 15.5 8.5Z',
     plus: 'M12 5v14M5 12h14',
@@ -170,7 +170,7 @@
     state.overview = await api('GET', '/api/admin/overview');
     $('#admin-chip').textContent = shortKey(state.overview.admin) || 'administrator';
     $('#admin-chip').title = state.overview.admin || '';
-    const counts = { userspaces: state.overview.userspaces, plugins: state.overview.plugins, 'api-keys': state.overview.apiKeys };
+    const counts = { wallets: state.overview.wallets, plugins: state.overview.plugins, 'api-keys': state.overview.apiKeys };
     for (const [id, n] of Object.entries(counts)) {
       const c = $(`#nav a[data-view="${id}"] .count`);
       if (c) c.textContent = n;
@@ -181,7 +181,7 @@
   // ---------- views ----------
   const VIEWS = {
     overview: { title: 'Overview', icon: 'overview', render: renderOverview },
-    userspaces: { title: 'Userspaces', icon: 'users', render: renderUserspaces },
+    wallets: { title: 'Wallets', icon: 'wallet', render: renderWallets },
     plugins: { title: 'Plugins', icon: 'plugins', render: renderPlugins },
     'api-keys': { title: 'API keys', icon: 'key', render: renderApiKeys },
   };
@@ -217,39 +217,39 @@
 
   // --- Overview
   async function renderOverview(root) {
-    root.append(h('div', { class: 'grid stats' }, ...[1, 2, 3, 4].map(() => h('div', { class: 'card' }, h('div', { class: 'skeleton', style: 'width:60%' })))));
-    const [o, userspaces] = await Promise.all([refreshOverview(), api('GET', '/api/userspaces')]);
+    root.append(h('div', { class: 'grid stats' }, ...[1, 2, 3].map(() => h('div', { class: 'card' }, h('div', { class: 'skeleton', style: 'width:60%' })))));
+    const [o, wallets] = await Promise.all([refreshOverview(), api('GET', '/api/manage/wallets')]);
     const stat = (value, name, view) =>
       h('button', { class: 'card stat', type: 'button', onclick: () => (location.hash = `#/${view}`) }, h('span', { class: 'value', text: value }), h('span', { class: 'name', text: name }));
     root.replaceChildren(
-      h('div', { class: 'page-head' }, h('div', {}, h('h2', { class: 'large-title', text: 'Overview' }), h('p', { class: 'secondary', text: 'Keys, userspaces and plugins at a glance.' }))),
-      h('div', { class: 'grid stats' }, stat(o.userspaces, 'Userspaces', 'userspaces'), stat(o.signingKeys, 'Signing keys', 'userspaces'), stat(o.plugins, 'Plugins installed', 'plugins'), stat(o.apiKeys, 'Active API keys', 'api-keys')),
+      h('div', { class: 'page-head' }, h('div', {}, h('h2', { class: 'large-title', text: 'Overview' }), h('p', { class: 'secondary', text: 'Wallets and plugins at a glance.' }))),
+      h('div', { class: 'grid stats' }, stat(o.wallets, 'Wallets', 'wallets'), stat(o.plugins, 'Plugins installed', 'plugins'), stat(o.apiKeys, 'Active API keys', 'api-keys')),
       publicModeCard(o),
       h(
         'div',
         { class: 'card section' },
-        h('div', { class: 'row between' }, h('h3', { class: 'h3', text: 'Recent userspaces' }), h('a', { href: '#/userspaces', text: 'See all' })),
-        userspaces.length
+        h('div', { class: 'row between' }, h('h3', { class: 'h3', text: 'Recent wallets' }), h('a', { href: '#/wallets', text: 'See all' })),
+        wallets.length
           ? h(
               'ul',
               { class: 'list' },
-              userspaces.slice(0, 5).map((u) =>
+              wallets.slice(0, 5).map((w) =>
                 h(
                   'li',
                   {},
-                  h('div', { class: 'meta' }, h('div', { class: 'name truncate', text: u.label || 'Untitled userspace' }), h('div', { class: 'caption mono truncate', text: u.id })),
-                  h('span', { class: 'caption', text: fmtDate(u.createdAt) }),
-                  btn('Open', 'sm', () => openUserspace(u.id)),
+                  h('div', { class: 'meta' }, h('div', { class: 'name truncate', text: w.label || 'Untitled wallet' }), h('div', { class: 'caption mono truncate', text: w.id })),
+                  h('span', { class: 'caption', text: fmtDate(w.createdAt) }),
+                  btn('Open', 'sm', () => openWallet(w.id)),
                 ),
               ),
             )
-          : h('p', { class: 'secondary', text: 'No userspace yet.' }),
+          : h('p', { class: 'secondary', text: 'No wallet yet.' }),
       ),
     );
   }
 
   function publicModeCard(o) {
-    const sw = h('button', { class: 'switch', role: 'switch', type: 'button', 'aria-checked': String(o.publicCreationEnabled), 'aria-label': 'Public userspace creation' });
+    const sw = h('button', { class: 'switch', role: 'switch', type: 'button', 'aria-checked': String(o.publicCreationEnabled), 'aria-label': 'Public wallet creation' });
     const badge = h('span', {});
     const paint = (on) => {
       sw.setAttribute('aria-checked', String(on));
@@ -274,26 +274,37 @@
       h(
         'div',
         { class: 'row between' },
-        h('div', { class: 'grow' }, h('h3', { class: 'h3', text: 'Public userspace creation' }), h('p', { class: 'secondary', style: 'margin:4px 0 10px', text: 'Anyone can create a userspace by signing a one-time challenge with their own key. Rate limited. Administrators and API keys can always create userspaces.' }), badge),
+        h('div', { class: 'grow' }, h('h3', { class: 'h3', text: 'Public wallet creation' }), h('p', { class: 'secondary', style: 'margin:4px 0 10px', text: 'Anyone can create a wallet with a request signed by their own key, which becomes the wallet’s admin key. Rate limited. Administrators and API keys can always create wallets.' }), badge),
         sw,
       ),
     );
   }
 
-  // --- Userspaces
-  async function renderUserspaces(root, actions) {
-    actions.append(btn('New userspace', 'primary', () => newUserspaceSheet(), {}));
+  /** Shows a wallet API key once, in place of a sheet's content. */
+  function showWalletApiKey(sheet, walletId, apiKey, footerButton, close) {
+    sheet.body.replaceChildren(
+      h('div', { class: 'banner ok', text: 'Hand this wallet API key over to its owner now. It will not be shown again.' }),
+      h('div', { class: 'secret-box' }, h('code', { text: apiKey }), btn('Copy', 'sm', () => copy(apiKey))),
+      h('p', { class: 'eyebrow', style: 'margin-top:20px', text: 'Usage' }),
+      h('pre', { class: 'secret-box', style: 'white-space:pre-wrap;word-break:break-all', text: `curl -X POST -H "x-api-key: ${apiKey}" -H "content-type: application/json" \\\n  -d '{"payload":{"hello":"world"},"context":{"purpose":"test"}}' \\\n  ${location.origin}/api/wallets/${walletId}/sign/json` }),
+    );
+    footerButton.closest('.sheet-foot').replaceChildren(btn('Done', 'primary', close));
+  }
+
+  // --- Wallets
+  async function renderWallets(root, actions) {
+    actions.append(btn('New wallet', 'primary', () => newWalletSheet(), {}));
     actions.firstChild.prepend(icon('plus'));
     root.append(h('div', { class: 'card' }, h('div', { class: 'skeleton' })));
-    const list = await api('GET', '/api/userspaces');
+    const list = await api('GET', '/api/manage/wallets');
     refreshOverview().catch(() => {});
-    const search = h('input', { class: 'input search', type: 'search', placeholder: 'Search', 'aria-label': 'Search userspaces' });
+    const search = h('input', { class: 'input search', type: 'search', placeholder: 'Search', 'aria-label': 'Search wallets' });
     const tableHost = h('div', {});
     const paint = () => {
       const q = search.value.trim().toLowerCase();
-      const rows = list.filter((u) => !q || u.id.includes(q) || (u.label || '').toLowerCase().includes(q) || JSON.stringify(u.metadata).toLowerCase().includes(q));
+      const rows = list.filter((w) => !q || w.id.includes(q) || (w.label || '').toLowerCase().includes(q) || w.adminPublicKey.toLowerCase().includes(q) || w.pluginId.includes(q));
       if (!list.length) {
-        tableHost.replaceChildren(h('div', { class: 'card empty' }, h('div', { class: 'h3', text: 'No userspaces yet' }), h('div', { text: 'A userspace is required before any key can be created.' }), btn('Create your first userspace', 'primary', () => newUserspaceSheet())));
+        tableHost.replaceChildren(h('div', { class: 'card empty' }, h('div', { class: 'h3', text: 'No wallets yet' }), h('div', { text: 'A wallet holds one signing key and one actor seed, administered by a public key.' }), btn('Create the first wallet', 'primary', () => newWalletSheet())));
         return;
       }
       tableHost.replaceChildren(
@@ -303,18 +314,20 @@
           h(
             'table',
             { class: 'table' },
-            h('thead', {}, h('tr', {}, ['Label', 'UUID', 'Created by', 'Created'].map((t) => h('th', { scope: 'col', text: t })))),
+            h('thead', {}, h('tr', {}, ['Label', 'UUID', 'Plugin', 'Admin key', 'Created by', 'Created'].map((t) => h('th', { scope: 'col', text: t })))),
             h(
               'tbody',
               {},
-              rows.map((u) =>
+              rows.map((w) =>
                 h(
                   'tr',
-                  { tabindex: '0', onclick: () => openUserspace(u.id), onkeydown: (e) => e.key === 'Enter' && openUserspace(u.id) },
-                  h('td', { text: u.label || 'Untitled userspace', style: 'font-weight:550' }),
-                  h('td', {}, h('code', { class: 'secondary', text: u.id.slice(0, 8) + '…' })),
-                  h('td', {}, h('span', { class: 'badge' + (u.createdBy === 'public' ? ' accent' : ''), text: u.createdBy })),
-                  h('td', { class: 'caption', text: fmtDate(u.createdAt) }),
+                  { tabindex: '0', onclick: () => openWallet(w.id), onkeydown: (e) => e.key === 'Enter' && openWallet(w.id) },
+                  h('td', { text: w.label || 'Untitled wallet', style: 'font-weight:550' }),
+                  h('td', {}, h('code', { class: 'secondary', text: w.id.slice(0, 8) + '…' })),
+                  h('td', {}, h('span', { class: 'badge accent', text: w.pluginId })),
+                  h('td', {}, h('code', { class: 'secondary', title: w.adminPublicKey, text: shortKey(w.adminPublicKey) })),
+                  h('td', {}, h('span', { class: 'badge' + (w.createdBy === 'public' ? ' accent' : ''), text: w.createdBy })),
+                  h('td', { class: 'caption', text: fmtDate(w.createdAt) }),
                 ),
               ),
             ),
@@ -324,41 +337,48 @@
       );
     };
     search.addEventListener('input', paint);
-    root.replaceChildren(h('div', { class: 'page-head' }, h('div', {}, h('h2', { class: 'large-title', text: 'Userspaces' }), h('p', { class: 'secondary', text: 'Each userspace owns its access keys and signing keys.' })), list.length ? search : null), tableHost);
+    root.replaceChildren(h('div', { class: 'page-head' }, h('div', {}, h('h2', { class: 'large-title', text: 'Wallets' }), h('p', { class: 'secondary', text: 'Each wallet owns a signing key (generated by a plugin), an actor seed and an API key. Its admin key administers it with signed requests.' })), list.length ? search : null), tableHost);
     paint();
   }
 
-  function newUserspaceSheet() {
-    const label = h('input', { class: 'input', maxlength: '200', placeholder: 'e.g. Acme production', autofocus: true });
-    const pk = h('input', { class: 'input mono', placeholder: 'sig:secp256k1:pk:…', spellcheck: 'false', autocomplete: 'off' });
-    const keyLabel = h('input', { class: 'input', maxlength: '200', placeholder: 'e.g. Alice’s Desk' });
-    const meta = h('textarea', { class: 'textarea', placeholder: '{ "owner": "alice@example.com" }', spellcheck: 'false' });
-    const fLabel = field('Label', label);
-    const fPk = field('Access public key', pk, { required: true, hint: 'Authenticates the user for actions in this userspace. The server only keeps the public key.' });
-    const fKeyLabel = field('Access key label', keyLabel);
-    const fMeta = field('Free fields (JSON)', meta, { hint: 'Optional metadata to ease management.' });
+  async function newWalletSheet() {
+    const plugins = await getPlugins().catch((e) => (toast(e.message, 'error'), null));
+    if (!plugins) return;
+    const pk = h('input', { class: 'input mono', placeholder: 'sig:secp256k1:pk:…', spellcheck: 'false', autocomplete: 'off', autofocus: true });
+    const label = h('input', { class: 'input', maxlength: '200', placeholder: 'e.g. Invoices' });
+    const select = h('select', { class: 'select' }, plugins.map((p) => h('option', { value: p.id, text: `${p.name} (${p.id})` })));
+    const desc = h('p', { class: 'caption', style: 'margin:-8px 0 16px' });
+    const paramsHost = h('div', {});
     const banner = h('div', { class: 'banner error', role: 'alert', hidden: true });
-    openSheet({
-      title: 'New userspace',
-      content: [banner, fLabel, fPk, fKeyLabel, fMeta],
+    const fPk = field('Admin public key', pk, { required: true, hint: 'The owner’s key: it administers the wallet with signed requests. The server only keeps the public key.' });
+    let form;
+    const mount = () => {
+      const p = plugins.find((x) => x.id === select.value);
+      desc.textContent = p?.description || '';
+      form = schemaForm(p?.capabilities?.find((c) => c.method === 'key/create')?.params);
+      paramsHost.replaceChildren(h('div', { class: 'eyebrow', text: 'Key parameters' }), form.node);
+    };
+    select.addEventListener('change', mount);
+    mount();
+    const sheet = openSheet({
+      title: 'New wallet',
+      content: [banner, fPk, field('Label', label), field('Plugin', select), desc, paramsHost],
       footer: (close) => {
-        const create = btn('Create', 'primary', () =>
+        const create = btn('Create wallet', 'primary', () =>
           busy(create, async () => {
             banner.hidden = true;
-            let metadata;
+            if (!pk.value.trim()) return fPk.setError('A public key is required');
+            let params;
             try {
-              metadata = parseJsonObject(meta.value);
-            } catch (e) {
-              fMeta.setError(e.message === 'Must be a JSON object' ? e.message : 'Invalid JSON');
+              params = form.get();
+            } catch {
               return;
             }
-            if (!pk.value.trim()) return fPk.setError('A public key is required');
             try {
-              const u = await api('POST', '/api/userspaces', { label: label.value.trim(), metadata, accessKeys: [{ publicKey: pk.value.trim(), label: keyLabel.value.trim() }] });
-              close();
-              toast('Userspace created');
-              await rerender();
-              openUserspace(u.id);
+              const w = await api('POST', '/api/manage/wallets', { adminPublicKey: pk.value.trim(), label: label.value.trim(), pluginId: select.value, params });
+              toast('Wallet created');
+              showWalletApiKey(sheet, w.id, w.apiKey, create, close);
+              rerender();
             } catch (e) {
               banner.textContent = e.message;
               banner.hidden = false;
@@ -370,15 +390,15 @@
     });
   }
 
-  async function openUserspace(id) {
+  async function openWallet(id) {
     let dirty = false;
     const container = h('div', { class: 'stack' }, h('div', { class: 'skeleton' }));
-    const sheet = openSheet({ title: 'Userspace', content: container, drawer: true, onClose: () => dirty && rerender() });
+    const sheet = openSheet({ title: 'Wallet', content: container, drawer: true, onClose: () => dirty && rerender() });
     const mark = () => (dirty = true);
     async function load() {
       try {
-        const [u, keys, plugins] = await Promise.all([api('GET', `/api/userspaces/${id}`), api('GET', `/api/userspaces/${id}/keys`), getPlugins()]);
-        container.replaceChildren(...userspaceDetail(u, keys, plugins, { load, mark, close: sheet.close }));
+        const [w, plugins] = await Promise.all([api('GET', `/api/manage/wallets/${id}`), getPlugins()]);
+        container.replaceChildren(...walletDetail(w, plugins, { load, mark, close: sheet.close }));
       } catch (e) {
         container.replaceChildren(h('div', { class: 'banner error', role: 'alert', text: e.message }));
       }
@@ -386,113 +406,54 @@
     await load();
   }
 
-  function userspaceDetail(u, keys, plugins, ctx) {
-    const label = h('input', { class: 'input', value: u.label, maxlength: '200' });
-    const meta = h('textarea', { class: 'textarea', spellcheck: 'false' });
-    meta.value = Object.keys(u.metadata || {}).length ? JSON.stringify(u.metadata, null, 2) : '';
-    const fMeta = field('Free fields (JSON)', meta);
-    const save = btn('Save changes', 'primary', () =>
-      busy(save, async () => {
-        let metadata;
-        try {
-          metadata = parseJsonObject(meta.value) ?? {};
-        } catch {
-          return fMeta.setError('Must be a valid JSON object');
-        }
-        try {
-          await api('PATCH', `/api/userspaces/${u.id}`, { label: label.value.trim(), metadata });
-          ctx.mark();
-          toast('Saved');
-        } catch (e) {
-          toast(e.message, 'error');
-        }
-      }),
-    );
+  function walletDetail(w, plugins, ctx) {
+    const plugin = plugins.find((x) => x.id === w.pluginId);
+    const pem = (title, text) => h('div', { style: 'margin-top:12px' }, h('div', { class: 'row between' }, h('div', { class: 'eyebrow', text: title }), h('button', { class: 'btn icon-btn quiet', type: 'button', 'aria-label': `Copy ${title}`, onclick: () => copy(text) }, icon('copy'))), h('pre', { text }));
 
-    // access keys
+    // admin key
     const newPk = h('input', { class: 'input mono', placeholder: 'sig:secp256k1:pk:…', spellcheck: 'false' });
-    const newPkLabel = h('input', { class: 'input', placeholder: 'Label (optional)', maxlength: '200' });
-    const fNewPk = field('Add an access key', newPk);
-    const add = btn('Add', '', () =>
-      busy(add, async () => {
+    const fNewPk = field('New admin public key', newPk, { hint: 'The current admin key loses every right on this wallet at once.' });
+    const change = btn('Change admin key', '', () =>
+      busy(change, async () => {
         if (!newPk.value.trim()) return fNewPk.setError('A public key is required');
+        if (!(await confirmSheet({ title: 'Change the admin key?', message: 'The current admin key will no longer be able to administer this wallet.', confirmLabel: 'Change' }))) return;
         try {
-          await api('POST', `/api/userspaces/${u.id}/access-keys`, { publicKey: newPk.value.trim(), label: newPkLabel.value.trim() });
+          await api('PUT', `/api/manage/wallets/${w.id}/admin-key`, { publicKey: newPk.value.trim() });
           ctx.mark();
-          toast('Access key added');
+          toast('Admin key changed');
           ctx.load();
         } catch (e) {
           fNewPk.setError(e.message);
         }
       }),
     );
-    const accessList = h(
-      'ul',
-      { class: 'list' },
-      u.accessKeys.map((k) =>
-        h(
-          'li',
-          {},
-          h('div', { class: 'meta' }, h('div', { class: 'name', text: k.label || 'Access key' }), h('div', { class: 'caption mono truncate', title: k.publicKey, text: k.publicKey })),
-          h('button', { class: 'btn icon-btn quiet', type: 'button', 'aria-label': 'Copy public key', onclick: () => copy(k.publicKey) }, icon('copy')),
-          h('button', {
-            class: 'btn icon-btn danger', type: 'button', 'aria-label': 'Remove access key', disabled: u.accessKeys.length < 2, title: u.accessKeys.length < 2 ? 'A userspace must keep one access key' : 'Remove',
-            onclick: async () => {
-              if (!(await confirmSheet({ title: 'Remove access key?', message: 'This user will no longer be able to act in this userspace.', confirmLabel: 'Remove' }))) return;
-              try {
-                await api('DELETE', `/api/userspaces/${u.id}/access-keys/${k.id}`);
-                ctx.mark();
-                ctx.load();
-              } catch (e) {
-                toast(e.message, 'error');
-              }
-            },
-          }, icon('trash')),
-        ),
-      ),
-    );
 
-    // signing keys
-    const keyList = keys.length
-      ? h(
-          'ul',
-          { class: 'list' },
-          keys.map((k) =>
-            h(
-              'li',
-              { style: 'align-items:flex-start' },
-              h('div', { class: 'meta' }, h('div', { class: 'row wrap', style: 'gap:8px' }, h('span', { class: 'name', text: k.label || 'Signing key' }), h('span', { class: 'badge accent', text: k.pluginId }), (plugins.find((x) => x.id === k.pluginId)?.icon) ? h('img', { src: plugins.find((x) => x.id === k.pluginId).icon, alt: '', width: '18', height: '18', style: 'border-radius:4px' }) : null), h('div', { class: 'caption mono truncate', text: k.id }), h('details', { style: 'margin-top:8px' }, h('summary', { text: 'Public JWK' }), h('pre', { text: JSON.stringify(k.publicJwk, null, 2) }))),
-              h('button', { class: 'btn icon-btn quiet', type: 'button', 'aria-label': 'Copy public JWK', onclick: () => copy(JSON.stringify(k.publicJwk)) }, icon('copy')),
-              btn('Certificate…', 'sm', () => certificateSheet(u, k, ctx)),
-              h('button', {
-                class: 'btn icon-btn danger', type: 'button', 'aria-label': 'Delete signing key',
-                onclick: async () => {
-                  if (!(await confirmSheet({ title: 'Delete signing key?', message: 'The private key or access configuration is destroyed. This cannot be undone.', confirmLabel: 'Delete' }))) return;
-                  try {
-                    await api('DELETE', `/api/userspaces/${u.id}/keys/${k.id}`);
-                    ctx.mark();
-                    ctx.load();
-                  } catch (e) {
-                    toast(e.message, 'error');
-                  }
-                },
-              }, icon('trash')),
-            ),
-          ),
-        )
-      : h('p', { class: 'secondary', text: 'No signing key yet.' });
+    const rotate = async () => {
+      if (!(await confirmSheet({ title: 'Regenerate the API key?', message: 'Clients using the current wallet API key will immediately lose access.', confirmLabel: 'Regenerate' }))) return;
+      try {
+        const { apiKey } = await api('POST', `/api/manage/wallets/${w.id}/api-key`);
+        const sheet = openSheet({ title: 'New wallet API key', content: h('div', {}), footer: (close) => [btn('Done', 'primary', close)] });
+        sheet.body.replaceChildren(
+          h('div', { class: 'banner ok', text: 'Hand this wallet API key over to its owner now. It will not be shown again.' }),
+          h('div', { class: 'secret-box' }, h('code', { text: apiKey }), btn('Copy', 'sm', () => copy(apiKey))),
+        );
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    };
 
     return [
-      h('div', {}, h('h2', { class: 'h2', text: u.label || 'Untitled userspace' }), h('div', { class: 'row', style: 'margin-top:6px' }, h('code', { class: 'secondary truncate', text: u.id }), h('button', { class: 'btn icon-btn quiet', type: 'button', 'aria-label': 'Copy UUID', onclick: () => copy(u.id) }, icon('copy'))), h('p', { class: 'caption', style: 'margin:4px 0 0', text: `Created ${fmtDate(u.createdAt)} by ${u.createdBy}` })),
-      h('div', { class: 'card' }, field('Label', label), fMeta, save),
-      h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Access keys' }), h('p', { class: 'caption', style: 'margin:2px 0 8px', text: 'Public keys authenticating the users of this userspace.' }), accessList, h('div', { style: 'margin-top:12px' }, fNewPk, newPkLabel, h('div', { style: 'margin-top:10px' }, add))),
-      h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h3', { class: 'h3', text: 'Signing keys' }), btn('New signing key', 'sm primary', () => newSigningKeySheet(u, plugins, ctx))), keyList),
-      h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Delete userspace' }), h('p', { class: 'caption', text: 'Removes the userspace with all its access keys and signing keys.' }), btn('Delete userspace…', 'danger', async () => {
-        if (!(await confirmSheet({ title: `Delete “${u.label || u.id.slice(0, 8)}”?`, message: 'All access keys and signing keys will be destroyed. This cannot be undone.', confirmLabel: 'Delete userspace' }))) return;
+      h('div', {}, h('div', { class: 'row wrap', style: 'gap:8px' }, h('h2', { class: 'h2', text: w.label || 'Untitled wallet' }), h('span', { class: 'badge accent', text: w.pluginId }), plugin?.icon ? h('img', { src: plugin.icon, alt: '', width: '18', height: '18', style: 'border-radius:4px' }) : null), h('div', { class: 'row', style: 'margin-top:6px' }, h('code', { class: 'secondary truncate', text: w.id }), h('button', { class: 'btn icon-btn quiet', type: 'button', 'aria-label': 'Copy UUID', onclick: () => copy(w.id) }, icon('copy'))), h('p', { class: 'caption', style: 'margin:4px 0 0', text: `Created ${fmtDate(w.createdAt)} by ${w.createdBy}` })),
+      h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Public key' }), h('p', { class: 'caption', style: 'margin:2px 0 8px' }, 'Public, also at ', h('code', { text: `/api/wallets/${w.id}/public-key` }), '.'), h('div', { class: 'row between' }, h('div', { class: 'eyebrow', text: 'JWK' }), h('button', { class: 'btn icon-btn quiet', type: 'button', 'aria-label': 'Copy public JWK', onclick: () => copy(JSON.stringify(w.publicJwk)) }, icon('copy'))), h('pre', { text: JSON.stringify(w.publicJwk, null, 2) })),
+      h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Certificate' }), w.certificates?.length ? w.certificates.map((c, i) => pem(i === 0 ? 'Certificate (leaf)' : `Chain ${i}`, c)) : h('p', { class: 'secondary', text: 'No certificate attached. The wallet owner manages certificates with the wallet API key.' })),
+      h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Admin key' }), h('div', { class: 'row', style: 'margin:4px 0 12px' }, h('code', { class: 'secondary truncate', title: w.adminPublicKey, text: w.adminPublicKey }), h('button', { class: 'btn icon-btn quiet', type: 'button', 'aria-label': 'Copy admin key', onclick: () => copy(w.adminPublicKey) }, icon('copy'))), fNewPk, change),
+      h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Wallet API key' }), h('p', { class: 'caption', text: 'Used to sign with this wallet. Only its hash is stored: a lost key can only be regenerated.' }), btn('Regenerate API key…', '', rotate)),
+      h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Delete wallet' }), h('p', { class: 'caption', text: 'Destroys the private key (or access configuration), the actor seed and the API key.' }), btn('Delete wallet…', 'danger', async () => {
+        if (!(await confirmSheet({ title: `Delete “${w.label || w.id.slice(0, 8)}”?`, message: 'The private key and the actor seed will be destroyed. This cannot be undone.', confirmLabel: 'Delete wallet' }))) return;
         try {
-          await api('DELETE', `/api/userspaces/${u.id}`);
+          await api('DELETE', `/api/manage/wallets/${w.id}`);
           ctx.mark();
-          toast('Userspace deleted');
+          toast('Wallet deleted');
           ctx.close();
         } catch (e) {
           toast(e.message, 'error');
@@ -581,115 +542,6 @@
     };
   }
 
-  // Self-signed X.509 certificate and CSR for one key (both computed by the key's plugin).
-  async function certificateSheet(u, k, ctx) {
-    const base = `/api/userspaces/${u.id}/keys/${k.id}`;
-    const subject = h('input', { class: 'input', maxlength: '500', placeholder: 'CN=My key, O=Acme', value: k.label ? `CN=${k.label}` : '' });
-    const san = h('input', { class: 'input', placeholder: 'example.org, www.example.org (optional)' });
-    const days = h('input', { class: 'input', type: 'number', min: '1', max: '3650', value: '365' });
-    const banner = h('div', { class: 'banner error', role: 'alert', hidden: true });
-    const chainHost = h('div', {});
-    const csrHost = h('div', {});
-    const support = h('p', { class: 'caption', text: 'Checking what this key supports…' });
-    let methods = null;
-
-    const pem = (title, text) => h('div', { style: 'margin-top:12px' }, h('div', { class: 'row between' }, h('div', { class: 'eyebrow', text: title }), h('button', { class: 'btn icon-btn quiet', type: 'button', 'aria-label': `Copy ${title}`, onclick: () => copy(text) }, icon('copy'))), h('pre', { text }));
-    const showChain = (chain) => chainHost.replaceChildren(...(chain?.length ? chain.map((c, i) => pem(i === 0 ? 'Certificate (leaf)' : `Chain ${i}`, c)) : [h('p', { class: 'secondary', text: 'No certificate attached yet.' })]));
-    const names = () => san.value.split(',').map((x) => x.trim()).filter(Boolean);
-    const params = () => ({ subject: subject.value.trim(), ...(names().length ? { san: names() } : {}) });
-
-    api('GET', `${base}/certificates`).then((r) => showChain(r.chain)).catch(() => showChain(null));
-    api('GET', `${base}/capabilities`)
-      .then((r) => {
-        methods = r.capabilities.map((c) => c.method);
-        const ok = [methods.includes('cert/create-self-signed') && 'self-signed certificate', methods.includes('cert/csr') && 'CSR'].filter(Boolean);
-        support.textContent = ok.length ? `This key's plugin can generate: ${ok.join(', ')}.` : 'This key’s plugin cannot generate certificates or CSRs.';
-      })
-      .catch((e) => (support.textContent = `Could not query the plugin: ${e.message}`));
-
-    openSheet({
-      title: `Certificate · ${k.label || 'Signing key'}`,
-      content: [support, banner, field('Subject (distinguished name)', subject), field('DNS names (comma separated)', san), field('Validity (days, self-signed only)', days), h('div', { class: 'eyebrow', style: 'margin-top:8px', text: 'Attached certificate' }), chainHost, csrHost],
-      footer: (close) => {
-        const run = (button, fn) =>
-          busy(button, async () => {
-            banner.hidden = true;
-            if (!subject.value.trim()) {
-              banner.textContent = 'A subject is required.';
-              banner.hidden = false;
-              return;
-            }
-            try {
-              await fn();
-            } catch (e) {
-              banner.textContent = e.message;
-              banner.hidden = false;
-            }
-          });
-        const selfSigned = btn('Generate self-signed', 'primary', () =>
-          run(selfSigned, async () => {
-            const r = await api('POST', `${base}/certificates`, { mode: 'self-signed', params: { ...params(), validityDays: Number(days.value) || 365 } });
-            showChain(r.chain);
-            k.certificates = r.chain;
-            toast('Self-signed certificate attached');
-          }),
-        );
-        const csr = btn('Generate CSR', '', () =>
-          run(csr, async () => {
-            const r = await api('POST', `${base}/csr`, { params: params() });
-            csrHost.replaceChildren(pem('Certificate signing request', r.csr));
-          }),
-        );
-        return [btn('Close', '', close), csr, selfSigned];
-      },
-    });
-  }
-
-  function newSigningKeySheet(u, plugins, ctx) {
-    const select = h('select', { class: 'select' }, plugins.map((p) => h('option', { value: p.id, text: `${p.name} (${p.id})` })));
-    const desc = h('p', { class: 'caption', style: 'margin:-8px 0 16px' });
-    const label = h('input', { class: 'input', maxlength: '200', placeholder: 'e.g. Document signing' });
-    const paramsHost = h('div', {});
-    const banner = h('div', { class: 'banner error', role: 'alert', hidden: true });
-    let form;
-    const mount = () => {
-      const p = plugins.find((x) => x.id === select.value);
-      desc.textContent = p?.description || '';
-      form = schemaForm(p?.capabilities?.find((c) => c.method === 'key/create')?.params);
-      paramsHost.replaceChildren(h('div', { class: 'eyebrow', text: 'Key parameters' }), form.node);
-    };
-    select.addEventListener('change', mount);
-    mount();
-    openSheet({
-      title: 'New signing key',
-      content: [banner, field('Plugin', select), desc, field('Label', label), paramsHost],
-      footer: (close) => {
-        const create = btn('Create key', 'primary', () =>
-          busy(create, async () => {
-            banner.hidden = true;
-            let params;
-            try {
-              params = form.get();
-            } catch {
-              return;
-            }
-            try {
-              await api('POST', `/api/userspaces/${u.id}/keys`, { pluginId: select.value, label: label.value.trim(), params });
-              close();
-              toast('Signing key created');
-              ctx.mark();
-              ctx.load();
-            } catch (e) {
-              banner.textContent = e.message;
-              banner.hidden = false;
-            }
-          }),
-        );
-        return [btn('Cancel', '', close), create];
-      },
-    });
-  }
-
   // --- Plugins
   async function renderPlugins(root, actions) {
     root.append(h('div', { class: 'card' }, h('div', { class: 'skeleton' })));
@@ -734,7 +586,7 @@
           ? h('div', { class: 'stack', style: 'gap:6px' }, p.capabilities.map((c) => (c.params
               ? h('details', {}, h('summary', {}, h('span', { class: 'badge mono', text: c.method }), c.description ? h('span', { class: 'caption', style: 'margin-left:8px', text: c.description }) : null), h('pre', { text: JSON.stringify(c.params, null, 2) }))
               : h('div', {}, h('span', { class: 'badge mono', text: c.method }), c.description ? h('span', { class: 'caption', style: 'margin-left:8px', text: c.description }) : null))))
-          : p.capabilities === null ? h('p', { class: 'caption', text: 'Capabilities unavailable (the plugin could not be queried).' }) : null,
+          : null,
         actionsNode ? h('div', { style: 'margin-top:12px' }, actionsNode) : null,
       );
 
@@ -780,7 +632,7 @@
     const keys = await api('GET', '/api/admin/api-keys');
     refreshOverview().catch(() => {});
     root.replaceChildren(
-      h('div', { class: 'page-head' }, h('div', {}, h('h2', { class: 'large-title', text: 'API keys' }), h('p', { class: 'secondary', text: 'Programmatic access to manage userspaces. API keys cannot reach plugins, API keys or settings.' }))),
+      h('div', { class: 'page-head' }, h('div', {}, h('h2', { class: 'large-title', text: 'API keys' }), h('p', { class: 'secondary', text: 'Programmatic access to manage wallets (create, change admin key, regenerate API key, delete). API keys never sign and cannot reach plugins, API keys or settings.' }))),
       keys.length
         ? h('div', { class: 'card table-card' }, h('table', { class: 'table', style: 'cursor:default' }, h('thead', {}, h('tr', {}, ['Label', 'Created', 'Status', ''].map((t) => h('th', { scope: 'col', text: t })))), h('tbody', {}, keys.map((k) => h('tr', { style: 'cursor:default' }, h('td', { text: k.label, style: 'font-weight:550' }), h('td', { class: 'caption', text: fmtDate(k.createdAt) }), h('td', {}, h('span', { class: 'badge ' + (k.revokedAt ? 'danger' : 'ok') }, h('span', { class: 'dot' }), k.revokedAt ? 'Revoked' : 'Active')), h('td', { style: 'text-align:right' }, k.revokedAt ? null : btn('Revoke', 'danger sm', async () => {
             if (!(await confirmSheet({ title: `Revoke “${k.label}”?`, message: 'Clients using this key will immediately lose access.', confirmLabel: 'Revoke' }))) return;
@@ -792,7 +644,7 @@
               toast(e.message, 'error');
             }
           })))))))
-        : h('div', { class: 'card empty' }, h('div', { class: 'h3', text: 'No API keys' }), h('div', { text: 'Create one to manage userspaces from your own backend.' }), btn('Create an API key', 'primary', () => newApiKeySheet())),
+        : h('div', { class: 'card empty' }, h('div', { class: 'h3', text: 'No API keys' }), h('div', { text: 'Create one to manage wallets from your own backend.' }), btn('Create an API key', 'primary', () => newApiKeySheet())),
     );
   }
 
@@ -812,7 +664,7 @@
                 h('div', { class: 'banner ok', text: 'Copy this key now. For your security it will not be shown again.' }),
                 h('div', { class: 'secret-box' }, h('code', { text: key }), btn('Copy', 'sm', () => copy(key))),
                 h('p', { class: 'eyebrow', style: 'margin-top:20px', text: 'Usage' }),
-                h('pre', { class: 'secret-box', style: 'white-space:pre-wrap;word-break:break-all', text: `curl -H "x-api-key: ${key}" ${location.origin}/api/userspaces` }),
+                h('pre', { class: 'secret-box', style: 'white-space:pre-wrap;word-break:break-all', text: `curl -H "x-api-key: ${key}" ${location.origin}/api/manage/wallets` }),
               );
               create.closest('.sheet-foot').replaceChildren(btn('Done', 'primary', close));
               route();

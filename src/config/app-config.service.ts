@@ -64,7 +64,7 @@ export class AppConfigService {
         throw new Error(`Encryption key file not found: ${file} (create one with: openssl rand -hex 32 > ${file})`);
       }
       this.writeSecret(file, randomBytes(32).toString('hex'));
-      this.logger.warn(`Generated a new database encryption key: ${file}. BACK IT UP: without it stored signing keys are unrecoverable.`);
+      this.logger.warn(`Generated a new database encryption key: ${file}. BACK IT UP: without it stored wallets (private keys, actor seeds) are unrecoverable.`);
     }
     const hex = readFileSync(file, 'utf8').trim();
     if (!/^[0-9a-fA-F]{64}$/.test(hex)) throw new Error(`Encryption key file ${file} must contain 64 hex characters (32 bytes)`);

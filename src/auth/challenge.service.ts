@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, OnModuleDestroy } from '@nestjs/common
 import { randomBytes } from 'node:crypto';
 import { AppConfigService } from '../config/app-config.service';
 
-export type ChallengePurpose = 'admin-login' | 'userspace-session';
+export type ChallengePurpose = 'admin-login' | 'wallet-request';
 
 const MAX_PENDING = 20_000;
 
