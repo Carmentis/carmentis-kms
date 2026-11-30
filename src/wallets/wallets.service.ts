@@ -19,14 +19,14 @@ export interface WalletView {
   label: string;
   pluginId: string;
   publicJwk: Record<string, unknown>;
-  adminPublicKey: string;
+  adminPublicKey: string | null;
   certificates: string[] | null;
   createdBy: string;
   createdAt: string;
 }
 
 export interface NewWallet {
-  adminPublicKey: string;
+  adminPublicKey?: string;
   pluginId?: string;
   params?: Record<string, unknown>;
   label?: string;
@@ -47,7 +47,7 @@ export class WalletsService {
    * (plugins never see it) and the wallet API key. The API key is returned once, here only.
    */
   async create(input: NewWallet): Promise<WalletView & { apiKey: string }> {
-    const adminPublicKey = await this.verifier.canonicalPublicKey(input.adminPublicKey);
+    const adminPublicKey = input.adminPublicKey ? await this.verifier.canonicalPublicKey(input.adminPublicKey) : null;
     const pluginId = input.pluginId ?? 'local';
     const created = await this.plugins.createKey(pluginId, input.params ?? {});
     const { key, hash } = this.apiKeys.generate();
@@ -89,7 +89,7 @@ export class WalletsService {
    */
   async requireAdministeredBy(id: string, adminPublicKey: string): Promise<WalletEntity> {
     const w = await this.wallets.findOne({ where: { id } });
-    if (!w || w.adminPublicKey !== adminPublicKey) throw new NotFoundException('Wallet not found');
+    if (!w || !w.adminPublicKey || w.adminPublicKey !== adminPublicKey) throw new NotFoundException('Wallet not found');
     return w;
   }
 

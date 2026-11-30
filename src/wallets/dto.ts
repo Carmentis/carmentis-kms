@@ -16,8 +16,8 @@ export class CreateWalletDto {
 
 /** Creation by an administrator or a global API key, on behalf of the holder of `adminPublicKey`. */
 export class ManageCreateWalletDto extends CreateWalletDto {
-  @ApiProperty({ description: 'Public key administering the wallet, Carmentis string encoding', example: EX.adminPublicKey })
-  @IsString() @MaxLength(1024) adminPublicKey!: string;
+  @ApiPropertyOptional({ description: 'Public key administering the wallet, Carmentis string encoding. Optional: without it the wallet has no admin key (it can be set later).', example: EX.adminPublicKey })
+  @IsOptional() @IsString() @MaxLength(1024) adminPublicKey?: string;
 }
 
 export class SetAdminKeyDto {

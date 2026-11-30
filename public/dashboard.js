@@ -302,7 +302,7 @@
     const tableHost = h('div', {});
     const paint = () => {
       const q = search.value.trim().toLowerCase();
-      const rows = list.filter((w) => !q || w.id.includes(q) || (w.label || '').toLowerCase().includes(q) || w.adminPublicKey.toLowerCase().includes(q) || w.pluginId.includes(q));
+      const rows = list.filter((w) => !q || w.id.includes(q) || (w.label || '').toLowerCase().includes(q) || (w.adminPublicKey || '').toLowerCase().includes(q) || w.pluginId.includes(q));
       if (!list.length) {
         tableHost.replaceChildren(h('div', { class: 'card empty' }, h('div', { class: 'h3', text: 'No wallets yet' }), h('div', { text: 'A wallet holds one signing key and one actor seed, administered by a public key.' }), btn('Create the first wallet', 'primary', () => newWalletSheet())));
         return;
@@ -325,7 +325,7 @@
                   h('td', { text: w.label || 'Untitled wallet', style: 'font-weight:550' }),
                   h('td', {}, h('code', { class: 'secondary', text: w.id.slice(0, 8) + '…' })),
                   h('td', {}, h('span', { class: 'badge accent', text: w.pluginId })),
-                  h('td', {}, h('code', { class: 'secondary', title: w.adminPublicKey, text: shortKey(w.adminPublicKey) })),
+                  h('td', {}, w.adminPublicKey ? h('code', { class: 'secondary', title: w.adminPublicKey, text: shortKey(w.adminPublicKey) }) : h('span', { class: 'secondary', text: 'None' })),
                   h('td', {}, h('span', { class: 'badge' + (w.createdBy === 'public' ? ' accent' : ''), text: w.createdBy })),
                   h('td', { class: 'caption', text: fmtDate(w.createdAt) }),
                 ),
@@ -350,7 +350,7 @@
     const desc = h('p', { class: 'caption', style: 'margin:-8px 0 16px' });
     const paramsHost = h('div', {});
     const banner = h('div', { class: 'banner error', role: 'alert', hidden: true });
-    const fPk = field('Admin public key', pk, { required: true, hint: 'The owner’s key: it administers the wallet with signed requests. The server only keeps the public key.' });
+    const fPk = field('Admin public key', pk, { hint: 'Optional. The owner’s key: it administers the wallet with signed requests. The server only keeps the public key.' });
     let form;
     const mount = () => {
       const p = plugins.find((x) => x.id === select.value);
@@ -367,7 +367,6 @@
         const create = btn('Create wallet', 'primary', () =>
           busy(create, async () => {
             banner.hidden = true;
-            if (!pk.value.trim()) return fPk.setError('A public key is required');
             let params;
             try {
               params = form.get();
@@ -375,7 +374,7 @@
               return;
             }
             try {
-              const w = await api('POST', '/api/manage/wallets', { adminPublicKey: pk.value.trim(), label: label.value.trim(), pluginId: select.value, params });
+              const w = await api('POST', '/api/manage/wallets', { adminPublicKey: pk.value.trim() || undefined, label: label.value.trim(), pluginId: select.value, params });
               toast('Wallet created');
               showWalletApiKey(sheet, w.id, w.apiKey, create, close);
               rerender();
@@ -446,7 +445,7 @@
       h('div', {}, h('div', { class: 'row wrap', style: 'gap:8px' }, h('h2', { class: 'h2', text: w.label || 'Untitled wallet' }), h('span', { class: 'badge accent', text: w.pluginId }), plugin?.icon ? h('img', { src: plugin.icon, alt: '', width: '18', height: '18', style: 'border-radius:4px' }) : null), h('div', { class: 'row', style: 'margin-top:6px' }, h('code', { class: 'secondary truncate', text: w.id }), h('button', { class: 'btn icon-btn quiet', type: 'button', 'aria-label': 'Copy UUID', onclick: () => copy(w.id) }, icon('copy'))), h('p', { class: 'caption', style: 'margin:4px 0 0', text: `Created ${fmtDate(w.createdAt)} by ${w.createdBy}` })),
       h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Public key' }), h('p', { class: 'caption', style: 'margin:2px 0 8px' }, 'Public, also at ', h('code', { text: `/api/wallets/${w.id}/public-key` }), '.'), h('div', { class: 'row between' }, h('div', { class: 'eyebrow', text: 'JWK' }), h('button', { class: 'btn icon-btn quiet', type: 'button', 'aria-label': 'Copy public JWK', onclick: () => copy(JSON.stringify(w.publicJwk)) }, icon('copy'))), h('pre', { text: JSON.stringify(w.publicJwk, null, 2) })),
       h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Certificate' }), w.certificates?.length ? w.certificates.map((c, i) => pem(i === 0 ? 'Certificate (leaf)' : `Chain ${i}`, c)) : h('p', { class: 'secondary', text: 'No certificate attached. The wallet owner manages certificates with the wallet API key.' })),
-      h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Admin key' }), h('div', { class: 'row', style: 'margin:4px 0 12px' }, h('code', { class: 'secondary truncate', title: w.adminPublicKey, text: w.adminPublicKey }), h('button', { class: 'btn icon-btn quiet', type: 'button', 'aria-label': 'Copy admin key', onclick: () => copy(w.adminPublicKey) }, icon('copy'))), fNewPk, change),
+      h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Admin key' }), (w.adminPublicKey ? h('div', { class: 'row', style: 'margin:4px 0 12px' }, h('code', { class: 'secondary truncate', title: w.adminPublicKey, text: w.adminPublicKey }), h('button', { class: 'btn icon-btn quiet', type: 'button', 'aria-label': 'Copy admin key', onclick: () => copy(w.adminPublicKey) }, icon('copy'))) : h('p', { class: 'caption', text: 'No admin key: this wallet cannot be administered with signed requests.' })), fNewPk, change),
       h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Wallet API key' }), h('p', { class: 'caption', text: 'Used to sign with this wallet. Only its hash is stored: a lost key can only be regenerated.' }), btn('Regenerate API key…', '', rotate)),
       h('div', { class: 'card' }, h('h3', { class: 'h3', text: 'Delete wallet' }), h('p', { class: 'caption', text: 'Destroys the private key (or access configuration), the actor seed and the API key.' }), btn('Delete wallet…', 'danger', async () => {
         if (!(await confirmSheet({ title: `Delete “${w.label || w.id.slice(0, 8)}”?`, message: 'The private key and the actor seed will be destroyed. This cannot be undone.', confirmLabel: 'Delete wallet' }))) return;

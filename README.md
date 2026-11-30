@@ -35,7 +35,7 @@ Without a config file the server starts with defaults: `127.0.0.1:3000`, SQLite 
 | Wallet API key (`wlt_…`) | the server | SHA-256 hash only | once, at creation or regeneration |
 | Admin public key | the owner (their own Carmentis key) | canonical encoding | yes |
 
-A wallet is created in a single signed request. The private key, the actor seed and the API key are all generated at that moment, and the signer becomes the wallet's admin key.
+A wallet is created in a single signed request. The private key, the actor seed and the API key are all generated at that moment, and the signer becomes the wallet's admin key. The admin key is optional when an administrator or a global API key creates the wallet: without it, the wallet is used with its API key only (the admin key can be set later).
 
 ## Signed requests (admin key)
 
@@ -81,7 +81,7 @@ Send the key as `x-api-key: wlt_…` or `Authorization: Bearer wlt_…`. A key o
 
 Wallet management lives under `/api/manage/wallets` and is open to administrators and global API keys:
 - `GET` lists wallets, optionally filtered with `?adminPublicKey=`; `GET :id` returns one.
-- `POST` `{ adminPublicKey, pluginId?, params?, label? }` creates a wallet for that key, whether public creation is enabled or not. It returns the wallet API key once, to hand over to the owner.
+- `POST` `{ adminPublicKey?, pluginId?, params?, label? }` creates a wallet, administered by that key when given, whether public creation is enabled or not. It returns the wallet API key once, to hand over to the owner.
 - `PUT :id/admin-key` `{ publicKey }`, `POST :id/api-key` and `DELETE :id` work as their signed counterparts.
 
 Administrators and global API keys **never sign**: signing requires the wallet API key.

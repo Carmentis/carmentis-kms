@@ -29,7 +29,7 @@ export class ManageWalletsController {
 
   @Post()
   @ApiOperation({
-    summary: 'Create a wallet for the holder of `adminPublicKey`',
+    summary: 'Create a wallet, optionally for the holder of `adminPublicKey`',
     description: 'Works whether public creation is enabled or not. The wallet API key is returned **once**: hand it over to the user.',
   })
   @ApiCreatedResponse({ schema: { example: { ...EX.wallet, createdBy: 'admin', apiKey: EX.walletApiKey } } })
