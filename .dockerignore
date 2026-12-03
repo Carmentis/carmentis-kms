@@ -1,8 +1,4 @@
-# Dependencies
-node_modules/
-
-# Build artifacts
-dist/
+# dist/ and node_modules/ are built by the CI and copied by the Dockerfile
 
 .env
 scripts/scw-kms-sign-verify.mjs
