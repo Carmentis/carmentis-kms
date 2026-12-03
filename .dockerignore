@@ -26,12 +26,8 @@ config.example.toml
 # Documentation
 README.md
 
-# Scripts and workspace
+# Scripts (pnpm-workspace.yaml is needed: it allows the native build of better-sqlite3)
 scripts/
-pnpm-workspace.yaml
-
-# NestJS CLI
-nest-cli.json
 
 # Source plugins (built versions used instead)
 plugins-src/

@@ -3,18 +3,23 @@
 
   outputs = { self, nixpkgs }:
     let
-      system = "x86_64-linux"; # adapter (aarch64-linux si besoin)
-      pkgs = nixpkgs.legacyPackages.${system};
+      # Architectures de l'image (linux/amd64 et linux/arm64)
+      systems = [ "x86_64-linux" "aarch64-linux" ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in {
       # Ce qui sera embarqué dans l'image finale
-      packages.${system}.runtime = pkgs.buildEnv {
-        name = "runtime";
-        paths = [ pkgs.nodejs-slim_22 ];
-      };
+      packages = forAllSystems (pkgs: {
+        runtime = pkgs.buildEnv {
+          name = "runtime";
+          paths = [ pkgs.nodejs-slim_22 ];
+        };
+      });
 
       # Ce qui sert à construire l'app
-      devShells.${system}.default = pkgs.mkShell {
-        packages = [ pkgs.nodejs_22 pkgs.pnpm pkgs.python3 ];
-      };
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.mkShell {
+          packages = [ pkgs.nodejs_22 pkgs.pnpm pkgs.python3 ];
+        };
+      });
     };
 }
