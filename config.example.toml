@@ -49,6 +49,8 @@ timeout_ms = 15000
 [wallets]
 # Initial value of public wallet creation (signed request by any key); administrators can toggle it in the interface.
 public_creation_enabled = false
+# Initial list of plugins the public may create wallets with; administrators change it in the interface.
+public_plugins = ["local"]
 
 [throttle]
 ttl_ms = 60000

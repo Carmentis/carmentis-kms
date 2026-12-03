@@ -1,9 +1,0 @@
-{
-  "version": "1.0.0",
-  "jwkPlugin": {
-    "id": "aws-kms",
-    "name": "Amazon KMS",
-    "description": "Links an existing asymmetric Amazon KMS key (SIGN_VERIFY): the private key never leaves AWS. Supports public key retrieval and raw / JSON signatures.",
-    "icon": "icon.svg"
-  }
-}

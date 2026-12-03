@@ -16,6 +16,7 @@ import {
 } from './plugin-api';
 import { PluginRegistryService } from './plugin-registry.service';
 import { PluginRunnerService } from './plugin-runner.service';
+import { SettingsService } from '../settings/settings.service';
 
 const PRIVATE_JWK_MEMBERS = ['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'];
 
@@ -31,6 +32,7 @@ export class PluginsService implements OnApplicationBootstrap {
   constructor(
     private readonly registry: PluginRegistryService,
     private readonly runner: PluginRunnerService,
+    private readonly settings: SettingsService,
     @InjectRepository(WalletEntity) private readonly wallets: Repository<WalletEntity>,
   ) {}
 
@@ -96,6 +98,9 @@ export class PluginsService implements OnApplicationBootstrap {
     if (inUse > 0) throw new ConflictException(`Plugin ${id} is used by ${inUse} wallet(s)`);
     this.registry.uninstall(id);
     this.capabilityCache.delete(id);
+    // A reinstalled plugin must be opened to the public again, explicitly.
+    const open = await this.settings.getPublicPlugins();
+    if (open.includes(id)) await this.settings.setPublicPlugins(open.filter((p) => p !== id));
   }
 
   /** Static capabilities of a plugin: read once from its module, then served from memory. */

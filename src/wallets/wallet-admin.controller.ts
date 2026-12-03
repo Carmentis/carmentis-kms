@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, HttpCode, Param, ParseUUIDPipe, Post, Put, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, HttpCode, Param, ParseUUIDPipe, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { ClassConstructor } from 'class-transformer';
 import type { Request } from 'express';
@@ -8,6 +8,7 @@ import { SignatureVerifierService } from '../auth/signature-verifier.service';
 import { SignedRequestDto, validateDto } from '../auth/signed-request.dto';
 import { EX } from '../common/api-examples';
 import { CreateWalletDto, EmptyDto, SetAdminKeyDto } from './dto';
+import { SettingsService } from '../settings/settings.service';
 import { PublicModeGuard } from './public-mode.guard';
 import { WalletsService } from './wallets.service';
 
@@ -36,6 +37,7 @@ export class WalletAdminController {
     private readonly wallets: WalletsService,
     private readonly challenges: ChallengeService,
     private readonly verifier: SignatureVerifierService,
+    private readonly settings: SettingsService,
   ) {}
 
   @Post('challenge')
@@ -52,12 +54,16 @@ export class WalletAdminController {
   @UseGuards(PublicModeGuard)
   @ApiOperation({
     summary: 'Create a wallet (signed by its future admin key)',
-    description: `${SIGNED} \`payload.body\`: \`{ pluginId?, params?, label? }\` (\`pluginId\` defaults to \`local\`). The plugin generates the private key, the server generates the actor seed and the wallet API key; the signer becomes the admin key. The API key is returned **once**. 403 when public creation is disabled.`,
+    description: `${SIGNED} \`payload.body\`: \`{ pluginId?, params?, label? }\` (\`pluginId\` defaults to \`local\` and must be open to the public: \`public: true\` in GET /api/plugins). The plugin generates the private key, the server generates the actor seed and the wallet API key; the signer becomes the admin key. The API key is returned **once**. 403 when public creation is disabled or the plugin is not open to the public.`,
   })
   @ApiBody(signedBody('/api/wallets', 'POST', { pluginId: 'local', params: { algorithm: 'ES256' }, label: 'Invoices' }))
   @ApiCreatedResponse({ schema: { example: { ...EX.wallet, apiKey: EX.walletApiKey } } })
   async create(@Body() dto: SignedRequestDto, @Req() req: Request) {
     const { publicKey, body } = await this.signed(dto, req, CreateWalletDto);
+    const pluginId = body.pluginId ?? 'local';
+    if (!(await this.settings.getPublicPlugins()).includes(pluginId)) {
+      throw new ForbiddenException(`Plugin ${pluginId} is not open to public wallet creation (see GET /api/plugins, field "public")`);
+    }
     return this.wallets.create({ ...body, adminPublicKey: publicKey, createdBy: 'public' });
   }
 

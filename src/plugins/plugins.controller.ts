@@ -17,20 +17,25 @@ import { memoryStorage } from 'multer';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Auth } from '../auth/auth.decorators';
 import { PluginDescriptorDto } from './dto';
+import { SettingsService } from '../settings/settings.service';
 import { PluginsService } from './plugins.service';
 
 /** Installed plugins with their static capabilities: public (served from memory, no plugin is run). */
 @ApiTags('4. Plugins')
 @Controller('api/plugins')
 export class PluginsController {
-  constructor(private readonly plugins: PluginsService) {}
+  constructor(
+    private readonly plugins: PluginsService,
+    private readonly settings: SettingsService,
+  ) {}
 
   @Get()
   @Auth('public')
-  @ApiOperation({ summary: 'List installed plugins and what they support', description: 'Public. Capabilities are static (declared by each plugin module, read once when it is loaded).' })
+  @ApiOperation({ summary: 'List installed plugins and what they support', description: 'Public. Capabilities are static (declared by each plugin module, read once when it is loaded). `public` tells whether anyone may create a wallet with the plugin (signed POST /api/wallets, when public creation is enabled).' })
   @ApiOkResponse({ type: [PluginDescriptorDto] })
-  list(): Promise<PluginDescriptorDto[]> {
-    return this.plugins.list() as Promise<PluginDescriptorDto[]>;
+  async list(): Promise<PluginDescriptorDto[]> {
+    const open = new Set(await this.settings.getPublicPlugins());
+    return (await this.plugins.list()).map((p) => ({ ...p, public: open.has(p.id) })) as PluginDescriptorDto[];
   }
 
   /** Plugin icon: not sensitive, public so a plain <img> can load it. Served with a locked-down CSP (SVG safety). */

@@ -224,7 +224,7 @@
     root.replaceChildren(
       h('div', { class: 'page-head' }, h('div', {}, h('h2', { class: 'large-title', text: 'Overview' }), h('p', { class: 'secondary', text: 'Wallets and plugins at a glance.' }))),
       h('div', { class: 'grid stats' }, stat(o.wallets, 'Wallets', 'wallets'), stat(o.plugins, 'Plugins installed', 'plugins'), stat(o.apiKeys, 'Active API keys', 'api-keys')),
-      publicModeCard(o),
+      publicModeCard(o, await getPlugins().catch(() => [])),
       h(
         'div',
         { class: 'card section' },
@@ -248,7 +248,7 @@
     );
   }
 
-  function publicModeCard(o) {
+  function publicModeCard(o, plugins) {
     const sw = h('button', { class: 'switch', role: 'switch', type: 'button', 'aria-checked': String(o.publicCreationEnabled), 'aria-label': 'Public wallet creation' });
     const badge = h('span', {});
     const paint = (on) => {
@@ -274,9 +274,41 @@
       h(
         'div',
         { class: 'row between' },
-        h('div', { class: 'grow' }, h('h3', { class: 'h3', text: 'Public wallet creation' }), h('p', { class: 'secondary', style: 'margin:4px 0 10px', text: 'Anyone can create a wallet with a request signed by their own key, which becomes the wallet’s admin key. Rate limited. Administrators and API keys can always create wallets.' }), badge),
+        h('div', { class: 'grow' }, h('h3', { class: 'h3', text: 'Public wallet creation' }), h('p', { class: 'secondary', style: 'margin:4px 0 10px', text: 'Anyone can create a wallet with a request signed by their own key, which becomes the wallet’s admin key. Rate limited. Administrators and API keys can always create wallets, with any plugin.' }), badge),
         sw,
       ),
+      publicPluginsPicker(o.publicPlugins || [], plugins),
+    );
+  }
+
+  /** Checkboxes choosing the plugins the public may create wallets with. Saved on each change. */
+  function publicPluginsPicker(selected, plugins) {
+    const open = new Set(selected);
+    const boxes = plugins.map((p) => {
+      const box = h('input', { type: 'checkbox', style: 'width:18px;height:18px', checked: open.has(p.id), 'aria-label': `Open ${p.name} to the public` });
+      box.addEventListener('change', async () => {
+        const next = boxes.filter((b) => b.box.checked).map((b) => b.id);
+        box.disabled = true;
+        try {
+          const res = await api('PUT', '/api/admin/settings/public-plugins', { pluginIds: next });
+          state.plugins = null; // the `public` flag of GET /api/plugins changed
+          toast(box.checked ? `${p.name} open to the public` : `${p.name} closed to the public`);
+          for (const b of boxes) b.box.checked = res.publicPlugins.includes(b.id);
+        } catch (e) {
+          box.checked = !box.checked;
+          toast(e.message, 'error');
+        } finally {
+          box.disabled = false;
+        }
+      });
+      return { id: p.id, box, row: h('label', { class: 'row', style: 'gap:10px;padding:6px 0;cursor:pointer' }, box, h('span', { text: p.name }), h('code', { class: 'caption', text: p.id })) };
+    });
+    return h(
+      'div',
+      { style: 'margin-top:16px;border-top:1px solid var(--separator, rgba(127,127,127,.2));padding-top:12px' },
+      h('div', { class: 'eyebrow', text: 'Plugins open to the public' }),
+      h('p', { class: 'caption', style: 'margin:2px 0 6px', text: 'Public requests can only create wallets with the plugins checked here.' }),
+      boxes.length ? boxes.map((b) => b.row) : h('p', { class: 'secondary', text: 'No plugin installed.' }),
     );
   }
 

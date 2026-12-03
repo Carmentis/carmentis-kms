@@ -92,6 +92,8 @@ Public routes (no credential): a wallet's public key, the plugin list (`GET /api
 
 Disabled by default. Administrators toggle it in the dashboard; `[wallets].public_creation_enabled` sets the initial value. When enabled, anyone can create a wallet with a signed `POST /api/wallets`. When disabled, an administrator or a global API key creates the wallet for the owner's public key. Rate limited by `[throttle].public_limit`.
 
+Public requests can only use the plugins an administrator opened to the public: checkboxes in the same dashboard card, or `PUT /api/admin/settings/public-plugins` `{ pluginIds: [...] }` (each must be installed). `[wallets].public_plugins` sets the initial list (default `["local"]`). `GET /api/plugins` tells which ones are open (`public: true`); any other plugin answers **403**, installed or not. Uninstalling a plugin removes it from the list. Administrators and global API keys can always use every installed plugin.
+
 ## CORS
 
 The API accepts CORS requests from **any origin** (`Access-Control-Allow-Origin: *`; allowed headers `Content-Type`, `Authorization`, `x-api-key`), without credentials. A page on another origin authenticates with what it sends explicitly: a signed request, a wallet API key, a Bearer token or `x-api-key`. The admin session cookie is the only credential a browser sends on its own, so a state-changing request carrying it must come from the server's own origin (403 otherwise). The dashboard is therefore only usable from the server's own address.
@@ -117,8 +119,20 @@ Generates the private key on the server and keeps it encrypted in the database.
 
 | | |
 |---|---|
-| Algorithms (`params.algorithm`) | `ES256` (default), `ES384`, `EdDSA` (Ed25519) |
+| Algorithms (`params.algorithm`) | `ES256` (default), `ES384`, `EdDSA` (Ed25519), `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` (post-quantum; Node.js ≥ 24.6; no X.509 certificate or CSR) |
 | Methods | `key/create`, `key/public`, `sign/raw`, `sign/json`, `cert/create-self-signed`, `cert/csr` |
+
+### `scaleway-kms` plugin (catalog)
+
+Links an **existing** asymmetric signing key of [Scaleway Key Manager](https://www.scaleway.com/en/key-manager/): the private key never leaves Scaleway, the wallet secret holds the access configuration (encrypted at rest). Install it from the catalog. Sources in `plugins-src/scaleway-kms`, bundled into `catalog/scaleway-kms` by `pnpm build:plugins`.
+
+| | |
+|---|---|
+| `key/create` params | `secretKey` (Scaleway API secret key with Key Manager permissions), `keyId`, `region` (`fr-par` default, `nl-ams`, `pl-waw`) |
+| Key algorithms | `ml_dsa_44`, `ml_dsa_65`, `ml_dsa_87` (JWK `AKP`, `ML-DSA-xx`), `ec_p256_sha256` (`ES256`), `ec_p384_sha384` (`ES384`). The key must be enabled. |
+| Methods | `key/create`, `key/public`, `sign/raw`, `sign/json` (both signature types). No certificate yet (501). |
+
+ML-DSA keys are signed in Scaleway's **external mu** mode: the plugin computes the FIPS 204 message representative (`mu = SHAKE256(SHAKE256(pk, 64) || 0x00 || 0x00 || message, 64)`, empty context) and Scaleway signs it. The result is a standard ML-DSA signature over the message, whatever its size (the `message` mode is limited to 4096 bytes and not accepted by the API yet). EC keys are signed from a digest; the DER signature is converted to JOSE `r||s`. If a rotation in Scaleway changes the public key, the wallet no longer matches it: create a new wallet.
 
 ### Capabilities
 

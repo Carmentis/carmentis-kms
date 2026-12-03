@@ -24,8 +24,10 @@ import {
 
 export const LOCAL_PLUGIN_ID = 'local';
 
-const ALGORITHMS = ['ES256', 'ES384', 'EdDSA'] as const;
+const ML_DSA = ['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'] as const;
+const ALGORITHMS = ['ES256', 'ES384', 'EdDSA', ...ML_DSA] as const;
 type Algorithm = (typeof ALGORITHMS)[number];
+const isMlDsa = (alg: unknown): boolean => (ML_DSA as readonly unknown[]).includes(alg);
 
 export const LOCAL_PLUGIN_DESCRIPTOR: PluginDescriptor = {
   id: LOCAL_PLUGIN_ID,
@@ -129,8 +131,10 @@ export class LocalPlugin implements SigningPlugin {
 
   private createKey(params: Record<string, unknown>): CreatedKey {
     const algorithm = (params.algorithm ?? 'ES256') as Algorithm;
-    const { publicKey, privateKey } =
-      algorithm === 'EdDSA'
+    const { publicKey, privateKey } = isMlDsa(algorithm)
+      ? // ML-DSA is missing from the installed @types/node typings.
+        (generateKeyPairSync as (type: string) => { publicKey: KeyObject; privateKey: KeyObject })(algorithm.toLowerCase())
+      : algorithm === 'EdDSA'
         ? generateKeyPairSync('ed25519')
         : generateKeyPairSync('ec', { namedCurve: algorithm === 'ES256' ? 'P-256' : 'P-384' });
     const privateJwk = { ...privateKey.export({ format: 'jwk' }), alg: algorithm, use: 'sig' };
@@ -149,6 +153,9 @@ export class LocalPlugin implements SigningPlugin {
       case 'ES384':
         return sign('sha384', data, { key, dsaEncoding: 'ieee-p1363' });
       case 'EdDSA':
+      case 'ML-DSA-44':
+      case 'ML-DSA-65':
+      case 'ML-DSA-87':
         return sign(null, data, key);
       default:
         throw new BadRequestException('Unsupported algorithm');
@@ -218,6 +225,7 @@ export class LocalPlugin implements SigningPlugin {
   }
 
   private async cryptoKeys(secret: Secret) {
+    if (isMlDsa(secret.alg)) throw new NotImplementedException(`X.509 certificates are not supported for ${String(secret.alg)} keys`);
     const subtle = webcrypto.subtle;
     const { d: _d, ...pub } = secret as Record<string, unknown>;
     const ec = (curve: string, hash: string) => ({

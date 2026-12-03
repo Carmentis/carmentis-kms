@@ -38,6 +38,9 @@ export class PluginDescriptorDto {
   @ApiPropertyOptional({ description: 'URL of the plugin icon' })
   icon?: string;
 
+  @ApiProperty({ description: 'Whether anyone may create a wallet with this plugin (signed POST /api/wallets, when public creation is enabled)' })
+  public!: boolean;
+
   @ApiProperty({ type: [CapabilityDto], description: `Known methods: ${Object.values(PLUGIN_METHODS).join(', ')}` })
   capabilities!: CapabilityDto[];
 }

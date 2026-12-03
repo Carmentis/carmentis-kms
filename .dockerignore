@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# Build artifacts
+dist/
+
+.env
+scripts/scw-kms-sign-verify.mjs
+
+# Testing
+test/
+jest.config.js
+
+# Git
+.git/
+.gitkeep
+
+# Development data and secrets
+data/
+secrets/
+
+# Configuration
+config.toml
+config.example.toml
+
+# Documentation
+README.md
+
+# Scripts and workspace
+scripts/
+pnpm-workspace.yaml
+
+# NestJS CLI
+nest-cli.json
+
+# Source plugins (built versions used instead)
+plugins-src/

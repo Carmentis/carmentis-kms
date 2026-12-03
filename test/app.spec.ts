@@ -61,7 +61,7 @@ describe('jwk server (e2e, sqlite in memory)', () => {
     mkdirSync(join(dir, 'secrets'));
     writeFileSync(join(dir, 'secrets/key.txt'), randomBytes(32).toString('hex'));
     cpSync(join(__dirname, 'fixtures', 'example-ec'), join(dir, 'catalog', 'example-ec'), { recursive: true });
-    cpSync(join(__dirname, '..', 'catalog', 'aws-kms'), join(dir, 'catalog', 'aws-kms'), { recursive: true });
+    cpSync(join(__dirname, '..', 'catalog', 'scaleway-kms'), join(dir, 'catalog', 'scaleway-kms'), { recursive: true });
     writeFileSync(
       join(dir, 'config.toml'),
       `[database]\ntype="sqlite"\n[database.sqlite]\npath=":memory:"\n[security]\nencryption_key_file="secrets/key.txt"\njwt_secret_file="secrets/jwt.txt"\n` +
@@ -163,25 +163,28 @@ describe('jwk server (e2e, sqlite in memory)', () => {
     await http.post('/api/admin/plugins/upload').set(auth).attach('archive', evil).expect(400); // no manifest
   });
 
-  it('the bundled Amazon KMS plugin installs and answers inside the sandbox (no AWS call)', async () => {
+  it('the bundled Scaleway Key Manager plugin installs and answers inside the sandbox (no Scaleway call)', async () => {
     const auth = bearer(jwt);
-    expect((await http.get('/api/admin/plugins/catalog').set(auth)).body.find((p: any) => p.id === 'aws-kms')).toMatchObject({ name: 'Amazon KMS', installed: false, icon: '/api/admin/plugins/catalog/aws-kms/icon' });
-    await http.get('/api/admin/plugins/catalog/aws-kms/icon').set(auth).expect(200);
-    await http.post('/api/admin/plugins/aws-kms/install').set(auth).expect(201);
+    expect((await http.get('/api/admin/plugins/catalog').set(auth)).body.find((p: any) => p.id === 'scaleway-kms')).toMatchObject({ name: 'Scaleway Key Manager', installed: false, icon: '/api/admin/plugins/catalog/scaleway-kms/icon' });
+    await http.post('/api/admin/plugins/scaleway-kms/install').set(auth).expect(201);
 
-    // The 2.4 MB single-file bundle loads under `--permission` with an empty environment.
-    const listed = (await http.get('/api/plugins').set(auth)).body.find((p: any) => p.id === 'aws-kms');
-    expect(listed.icon).toBe('/api/plugins/aws-kms/icon');
-    const create = listed.capabilities.find((c: any) => c.method === 'key/create');
-    expect(create.params.required).toEqual(['accessKeyId', 'secretAccessKey', 'region', 'keyId']);
+    // The single-file bundle (SDK inlined) loads under `--permission` with an empty environment.
+    const listed = (await http.get('/api/plugins').set(auth)).body.find((p: any) => p.id === 'scaleway-kms');
+    expect(listed).toMatchObject({ icon: '/api/plugins/scaleway-kms/icon', public: false });
     expect(listed.capabilities.map((c: any) => c.method)).toEqual(['key/create', 'key/public', 'sign/raw', 'sign/json']);
+    expect(listed.capabilities[0].params.required).toEqual(['secretKey', 'keyId']);
 
     // Parameters are validated from the declared schema before any network call.
-    const create400 = (params: object) => http.post('/api/manage/wallets').set(auth).send({ adminPublicKey: admin.publicKey, pluginId: 'aws-kms', params }).expect(400);
-    await create400({ region: 'nowhere' });
-    await create400({ accessKeyId: 'AKIAIOSFODNN7EXAMPLE', secretAccessKey: 'x', region: 'EU', keyId: 'k' });
+    const create400 = (params: object) => http.post('/api/manage/wallets').set(auth).send({ pluginId: 'scaleway-kms', params }).expect(400);
+    await create400({ keyId: '00000000-0000-4000-8000-000000000000' });
+    await create400({ secretKey: '11111111-2222-3333-4444-555555555555', keyId: 'not-a-uuid' });
+    await create400({ secretKey: '11111111-2222-3333-4444-555555555555', keyId: '00000000-0000-4000-8000-000000000000', region: 'us-east-1' });
 
-    await http.delete('/api/admin/plugins/aws-kms').set(auth).expect(204);
+    // Opened to the public, then uninstalled: it leaves the public list (a reinstall starts closed).
+    await http.put('/api/admin/settings/public-plugins').set(auth).send({ pluginIds: ['local', 'scaleway-kms'] }).expect(200);
+    expect((await http.get('/api/plugins')).body.find((p: any) => p.id === 'scaleway-kms').public).toBe(true);
+    await http.delete('/api/admin/plugins/scaleway-kms').set(auth).expect(204);
+    expect((await http.get('/api/admin/overview').set(auth)).body.publicPlugins).toEqual(['local']);
   });
 
   it('public mode: anyone creates a wallet with a signed request, only when enabled by an admin', async () => {
@@ -197,6 +200,31 @@ describe('jwk server (e2e, sqlite in memory)', () => {
     expect(res.body.actorSeed).toBeUndefined();
     expect(res.body.apiKeyHash).toBeUndefined();
     expect(res.body.publicJwk.d).toBeUndefined();
+  });
+
+  it('public mode: only the plugins opened by an administrator can be used', async () => {
+    const auth = bearer(jwt);
+    const user = await newIdentity();
+    await setPublicMode(true);
+    const flags = async () => Object.fromEntries((await http.get('/api/plugins').expect(200)).body.map((p: any) => [p.id, p.public]));
+    expect(await flags()).toMatchObject({ local: true, 'example-ec': false }); // [wallets].public_plugins defaults to ["local"]
+
+    const res = await signed(user, 'post', '/api/wallets', { pluginId: 'example-ec' });
+    expect(res.status).toBe(403);
+    expect(res.body.message).toContain('not open to public');
+
+    await http.put('/api/admin/settings/public-plugins').set(auth).send({ pluginIds: ['local', 'example-ec'] }).expect(200);
+    expect(await flags()).toMatchObject({ local: true, 'example-ec': true });
+    expect((await signed(user, 'post', '/api/wallets', { pluginId: 'example-ec' })).status).toBe(201);
+
+    await http.put('/api/admin/settings/public-plugins').set(auth).send({ pluginIds: ['example-ec'] }).expect(200);
+    expect((await signed(user, 'post', '/api/wallets', {})).status).toBe(403); // `local` (default plugin) now closed
+    await manageCreate(user.publicKey); // administrators are not restricted
+
+    await http.put('/api/admin/settings/public-plugins').set(auth).send({ pluginIds: ['nope'] }).expect(404);
+    await http.put('/api/admin/settings/public-plugins').set(auth).send({ pluginIds: 'local' }).expect(400);
+    await http.put('/api/admin/settings/public-plugins').send({ pluginIds: ['local'] }).expect(401);
+    expect((await http.put('/api/admin/settings/public-plugins').set(auth).send({ pluginIds: ['local'] }).expect(200)).body).toEqual({ publicPlugins: ['local'] });
   });
 
   it('signed requests: the signature covers challenge, method, path and body', async () => {
@@ -218,7 +246,7 @@ describe('jwk server (e2e, sqlite in memory)', () => {
     await http.post('/api/wallets').send(ok).expect(400); // replay
     // Invalid body is rejected after the signature check, unknown plugin too.
     expect(status(await signed(user, 'post', '/api/wallets', { label: 42 }))).toBe(400);
-    expect(status(await signed(user, 'post', '/api/wallets', { pluginId: 'nope' }))).toBe(404);
+    expect(status(await signed(user, 'post', '/api/wallets', { pluginId: 'nope' }))).toBe(403); // not open to the public (installed or not)
     await http.post('/api/wallets').send({ publicKey: user.publicKey, signature: 'x' }).expect(400); // no payload
   });
 
@@ -311,6 +339,24 @@ describe('jwk server (e2e, sqlite in memory)', () => {
     expect((await signed(next, 'delete', `/api/wallets/${a.id}`, {})).status).toBe(204);
     await http.get(`/api/wallets/${a.id}`).set(apiKey(rotated.body.apiKey)).expect(401);
     await http.get(`/api/wallets/${a.id}/public-key`).expect(404);
+  });
+
+  it('wallet without admin key, ML-DSA keys in the local plugin', async () => {
+    for (const algorithm of ['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87']) {
+      const wallet = (await http.post('/api/manage/wallets').set(bearer(jwt)).send({ params: { algorithm } }).expect(201)).body;
+      expect(wallet.adminPublicKey).toBeNull();
+      expect(wallet.publicJwk).toMatchObject({ kty: 'AKP', alg: algorithm });
+      const base = `/api/wallets/${wallet.id}`;
+      const w = apiKey(wallet.apiKey);
+      const data = Buffer.from('hello').toString('base64');
+      const raw = await http.post(`${base}/sign/raw`).set(w).send({ data }).expect(200);
+      expect(verify(null, Buffer.from('hello'), createPublicKey({ key: wallet.publicJwk as never, format: 'jwk' }), Buffer.from(raw.body.signature, 'base64'))).toBe(true);
+      const payload = { hello: 'world' };
+      const out = await http.post(`${base}/sign/json`).set(w).send({ payload, context: { purpose: 'unit-test' } }).expect(200);
+      const verification = await new JsonSignatureVerifier().setPayload(payload).verify(await JwkPublicSignatureKey.fromJwk(wallet.publicJwk), JsonSignatureParser.parse(out.body));
+      expect(verification.verified).toBe(true);
+      await http.post(`${base}/certificates`).set(w).send({ mode: 'self-signed', params: { subject: 'CN=x' } }).expect(501);
+    }
   });
 
   it('X.509: self-signed, CSR, import with key matching, with the wallet API key', async () => {

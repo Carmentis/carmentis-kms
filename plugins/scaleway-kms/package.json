@@ -1,0 +1,11 @@
+{
+  "name": "jwk-plugin-scaleway-kms",
+  "main": "index.mjs",
+  "version": "1.0.0",
+  "jwkPlugin": {
+    "id": "scaleway-kms",
+    "name": "Scaleway Key Manager",
+    "description": "Links an existing asymmetric signing key of Scaleway Key Manager (ML-DSA-44/65/87, EC P-256/P-384): the private key never leaves Scaleway. Supports public key retrieval and raw / JSON signatures.",
+    "icon": "icon.svg"
+  }
+}

@@ -62,6 +62,8 @@ export const configSchema = z.object({
        * administrators can toggle it at runtime (persisted in the database).
        */
       public_creation_enabled: z.boolean().default(false),
+      /** Plugins the public may create wallets with. Initial value only: administrators change it at runtime. */
+      public_plugins: z.array(z.string().min(1)).default(['local']),
     })
     .prefault({}),
   throttle: z

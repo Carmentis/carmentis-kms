@@ -1,6 +1,7 @@
 node_modules
 dist
 .env
+scripts/scw-kms-sign-verify.mjs
 *.tsbuildinfo
 config.toml
 secrets/
