@@ -9,6 +9,9 @@ COPY --from=dirs --chown=65532:65532 /app/secrets ./secrets
 COPY --from=dirs --chown=65532:65532 /app/plugins ./plugins
 
 COPY dist ./dist
+COPY views ./views
+COPY public ./public
+COPY catalog ./catalog
 COPY node_modules ./node_modules
 COPY package.json ./
 
