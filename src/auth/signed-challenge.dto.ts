@@ -10,7 +10,7 @@ export class SignedChallengeDto {
 
   @ApiProperty({ description: 'Signer public key, Carmentis string encoding', example: 'sig:secp256k1:pk:02886fc73c81437767c1dede0d5682ffc0518e803610af9d61e1ada315cc055b12' })
   @IsString()
-  @MaxLength(1024)
+  @MaxLength(16384)
   publicKey!: string;
 
   /** Base64 signature over the RFC 8785 canonical JSON of `payload`. */

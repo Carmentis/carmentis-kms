@@ -34,7 +34,7 @@ export class WalletEntity {
 
   /** Canonical string encoding (@cmts-dev/carmentis-sdk-core) of the key administering the wallet. Null when the wallet has no admin key. */
   @Index()
-  @Column('varchar', { length: 512, nullable: true })
+  @Column('varchar', { length: 16384, nullable: true })
   adminPublicKey!: string | null;
 
   /** SHA-256 (hex) of the wallet API key. */
