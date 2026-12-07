@@ -2,10 +2,11 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AppConfigService } from '../config/app-config.service';
 import { durationToSeconds } from '../common/duration';
+import { keyFingerprint } from './admin-whitelist.service';
 
 /** Only administrators get a JWT; wallets are used with their API key and administered by signed requests. */
 export interface AdminClaims {
-  sub: string; // canonical admin public key
+  sub: string; // SHA-256 fingerprint of the canonical admin public key (the key itself can be several KB: it would not fit in a cookie)
   role: 'admin';
 }
 
@@ -21,7 +22,7 @@ export class AuthTokenService {
   }
 
   issueAdminToken(publicKey: string): Promise<string> {
-    return this.jwt.signAsync({ sub: publicKey, role: 'admin' } satisfies AdminClaims);
+    return this.jwt.signAsync({ sub: keyFingerprint(publicKey), role: 'admin' } satisfies AdminClaims);
   }
 
   async verifyAdminToken(token: string): Promise<AdminClaims> {

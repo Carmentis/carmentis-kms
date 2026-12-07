@@ -29,14 +29,17 @@ async function authenticateWithDesk(challengeUrl, verifyUrl, relayUrl) {
         params: { origin: 'Carmentis KMS', challenge, sigMethod: 'canonical-json' },
       },
       onResponse(response) {
-        popup.close();
+        // Settle first: close() synchronously triggers onClose, which would otherwise reject.
         resolve(response.result);
+        popup.close();
       },
       onError(err) {
-        popup.close();
         reject(new Error(err.message || 'Carmentis Desk authentication failed'));
+        popup.close();
       },
-      onClose() {},
+      onClose() {
+        reject(new Error('Carmentis Desk window was closed before the authentication completed.'));
+      },
     });
     popup.open().catch(reject);
   });

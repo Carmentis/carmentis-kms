@@ -39,7 +39,7 @@ challenge_ttl_seconds = 120
 public_keys = [
   # "sig:secp256k1:pk:03...",
 ]
-desk_relay_url = "https://relay.testnet.carmentis.io"
+desk_relay_url = "https://relay.carmentis.io"
 
 [plugins]
 dir = "plugins"

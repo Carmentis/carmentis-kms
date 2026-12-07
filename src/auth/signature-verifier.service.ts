@@ -81,10 +81,14 @@ export class SignatureVerifierService {
       const key = await encoder.decodePublicKey(publicKey);
       canonicalKey = await encoder.encodePublicKey(key);
       valid = await key.verify(new TextEncoder().encode(canonicalize(payload)), Uint8Array.from(Buffer.from(signature, 'base64')));
-    } catch {
+    } catch (err) {
+      this.logger.warn(`Signature verification failed for key ${publicKey.slice(0, 80)}: ${err instanceof Error ? err.message : String(err)}`);
       throw new UnauthorizedException('Invalid signature');
     }
-    if (!valid) throw new UnauthorizedException('Invalid signature');
+    if (!valid) {
+      this.logger.warn(`Invalid signature for key ${canonicalKey}`);
+      throw new UnauthorizedException('Invalid signature');
+    }
     return canonicalKey;
   }
 }

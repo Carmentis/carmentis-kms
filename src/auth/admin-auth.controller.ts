@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Query, Res, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Logger, Get, HttpCode, Post, Query, Res, UnauthorizedException } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AppConfigService } from '../config/app-config.service';
@@ -14,6 +14,8 @@ import { SignedChallengeDto } from './signed-challenge.dto';
 @Controller('admin')
 @Auth('public')
 export class AdminAuthController {
+  private readonly logger = new Logger(AdminAuthController.name);
+
   constructor(
     private readonly config: AppConfigService,
     private readonly challenges: ChallengeService,
@@ -45,7 +47,11 @@ export class AdminAuthController {
   @PublicRateLimit()
   async login(@Body() dto: SignedChallengeDto, @Res({ passthrough: true }) res: Response) {
     const { publicKey } = await this.verifier.verify(dto, 'admin-login');
-    if (!this.whitelist.isAllowed(publicKey)) throw new UnauthorizedException('This key is not an authorized administrator');
+    if (!this.whitelist.isAllowed(publicKey)) {
+      this.logger.warn(`Login refused: key not in the administrator whitelist: ${publicKey}`);
+      throw new UnauthorizedException('This key is not an authorized administrator');
+    }
+    this.logger.log(`Administrator logged in: ${publicKey}`);
 
     const token = await this.tokens.issueAdminToken(publicKey);
     res.cookie(ADMIN_COOKIE, token, {

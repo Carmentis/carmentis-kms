@@ -1,5 +1,6 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { AdminWhitelistService } from './admin-whitelist.service';
 import { ApiKeysService } from './api-keys.service';
 import { AUTH_MODE, GLOBAL_API_KEY_PREFIX, WALLET_API_KEY_PREFIX, type AuthedRequest, type AuthMode } from './auth.decorators';
 import { AuthTokenService } from './auth-token.service';
@@ -15,6 +16,7 @@ export class AuthGuard implements CanActivate {
     private readonly tokens: AuthTokenService,
     private readonly apiKeys: ApiKeysService,
     private readonly walletKeys: WalletApiKeysService,
+    private readonly whitelist: AdminWhitelistService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -41,7 +43,9 @@ export class AuthGuard implements CanActivate {
     if (jwtCandidate) {
       try {
         const claims = await this.tokens.verifyAdminToken(jwtCandidate);
-        req.principal = { type: 'admin', publicKey: claims.sub };
+        const publicKey = this.whitelist.resolve(claims.sub);
+        if (!publicKey) throw new UnauthorizedException('Invalid or expired session');
+        req.principal = { type: 'admin', publicKey };
         return true;
       } catch (e) {
         if (mode !== 'manage' || !apiKey) throw e;

@@ -44,7 +44,7 @@ export const configSchema = z.object({
     .object({
       /** Whitelist of admin public keys, in the @cmts-dev/carmentis-sdk-core string encoding. */
       public_keys: z.array(z.string().min(1)).default([]),
-      desk_relay_url: z.string().url().default('https://relay.testnet.carmentis.io'),
+      desk_relay_url: z.string().url().default('https://relay.carmentis.io'),
     })
     .prefault({}),
   plugins: z
