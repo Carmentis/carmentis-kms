@@ -1,7 +1,7 @@
 FROM busybox AS dirs
 RUN mkdir -p /app/data /app/secrets /app/plugins
 
-FROM gcr.io/distroless/nodejs22-debian12:nonroot
+FROM gcr.io/distroless/nodejs24-debian12:nonroot
 WORKDIR /app
 
 COPY --from=dirs --chown=65532:65532 /app/data ./data
